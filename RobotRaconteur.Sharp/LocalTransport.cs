@@ -59,7 +59,7 @@ namespace RobotRaconteurSharp
     </para>
     <para>
     UNIX domain sockets were added to Windows 10 with the 1803 update. Robot Raconteur
-    switch to UNIX domain sockets for the LocalTransport on Windows in version 0.9.2.
+    switched to UNIX domain sockets for the LocalTransport on Windows in version 0.9.2.
     Previous versions used Named Pipes, but these were inferior to UNIX sockets. The
     LocalTransport will not function on versions of Windows prior to Windows 10 1803 update
     due to the lack of support for UNIX sockets. A warning will be issued to the log if
@@ -68,11 +68,11 @@ namespace RobotRaconteurSharp
     </para>
     <para>
     The LocalTransport stores inode and node information files in the filesystem at various
-    operator system dependent locations. See the Robot Raconteur Standards documents
+    operating system dependent locations. See the Robot Raconteur Standards documents
     for details on where these files are stored.
     </para>
     <para>
-    Discovery is implemented using file watchers. The file watchens must be activated
+    Discovery is implemented using file watchers. The file watchers must be activated
     using the node setup flags, or by calling EnableNodeDiscoveryListening().
     After being initialized the file watchers operate automatically.
     </para>
@@ -282,11 +282,15 @@ namespace RobotRaconteurSharp
         /// <inheritdoc/>
         public override Task CloseTransportConnection(Endpoint e, CancellationToken cancel)
         {
+            AsyncStreamTransport c = null;
             lock (this)
             {
                 if (TransportConnections.ContainsKey(e.LocalEndpoint))
-                    TransportConnections[e.LocalEndpoint].Close();
+                    c = TransportConnections[e.LocalEndpoint];
             }
+            // Close outside the transport lock, as TcpTransport: the connection takes its own lock and then the
+            // transport lock (RemoveTransportConnection), the opposite order
+            c?.Close();
             return Task.FromResult(0);
         }
 
@@ -317,7 +321,7 @@ namespace RobotRaconteurSharp
 
             lock (this)
             {
-                var p = NodeDirectoriesUtil.GetUuidForNameAndLock(node_dirs, name, new string[] { "nodeids" });
+                var p = NodeDirectoriesUtil.GetUuidForNameAndLock(node_dirs, name, new string[] { "nodeids" }, node);
 
                 try
                 {
@@ -394,6 +398,12 @@ namespace RobotRaconteurSharp
         [PublicApi]
         public void StartServerAsNodeName(string name, bool public_ = false)
         {
+            StartServer(name, null, public_);
+        }
+
+        // Starts the server as name (NodeID from the nodeids settings), or as nodeid with no NodeName if name is null
+        private void StartServer(string name, NodeID nodeid_arg, bool public_)
+        {
             lock (this)
             {
                 if (serverstarted) throw new InvalidOperationException("Server already started");
@@ -403,7 +413,22 @@ namespace RobotRaconteurSharp
             if (!IsLocalTransportSupported)
             {
                 RRLogFuncs.LogWarning("local transport not supported on this operating system", node, RobotRaconteur_LogComponent.Transport);
-                StartClientAsNodeName(name);
+                if (name != null)
+                {
+                    StartClientAsNodeName(name);
+                }
+                else
+                {
+                    try
+                    {
+                        node.NodeID = nodeid_arg;
+                    }
+                    catch (Exception)
+                    {
+                        if (node.NodeID != nodeid_arg)
+                            throw;
+                    }
+                }
                 return;
             }
 
@@ -425,15 +450,19 @@ namespace RobotRaconteurSharp
             try
             {
 
-                nodename_lock = LocalTransportNodeLock<string>.Lock(name);
-                if (nodename_lock == null)
+                NodeID nodeid = nodeid_arg;
+                if (name != null)
                 {
-                    throw new NodeNameAlreadyInUse();
+                    nodename_lock = LocalTransportNodeLock<string>.Lock(name);
+                    if (nodename_lock == null)
+                    {
+                        throw new NodeNameAlreadyInUse();
+                    }
+
+                    nodeid1 = NodeDirectoriesUtil.GetUuidForNameAndLock(node_dirs, name, new string[] { "nodeids" }, node);
+
+                    nodeid = nodeid1.uuid;
                 }
-
-                nodeid1 = NodeDirectoriesUtil.GetUuidForNameAndLock(node_dirs, name, new string[] { "nodeids" });
-
-                NodeID nodeid = nodeid1.uuid;
 
                 if (nodeid.IsAnyNode) throw new InvalidOperationException("Could not initialize LocalTransport server: Invalid NodeID in settings file");
 
@@ -450,7 +479,9 @@ namespace RobotRaconteurSharp
                 }
                 else
                 {
-                    var socket_path1 = LocalTransportUtil.GetTransportPublicSearchPath(node_dirs);
+                    // The per-user directory under the public search path, as Core: clients search
+                    // <search path>/<user>/by-nodeid, not the search path itself
+                    var socket_path1 = LocalTransportUtil.GetTransportPublicSocketPath(node_dirs);
                     if (socket_path1 == null) throw new SystemResourceException("Computer not initialized for public node server");
                     socket_path = socket_path1;
                 }
@@ -485,6 +516,19 @@ namespace RobotRaconteurSharp
                         socket.Bind(ep);
                         socket_fname = pipename;
                         socket.Listen(16);
+                        if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+                        {
+                            // As Core: a public socket is group accessible, a private socket is owner only
+                            var mode = Mono.Unix.Native.FilePermissions.S_IRWXU;
+                            if (public_)
+                            {
+                                mode |= Mono.Unix.Native.FilePermissions.S_IRWXG;
+                            }
+                            if (Mono.Unix.Native.Syscall.chmod(pipename, mode) < 0)
+                            {
+                                RRLogFuncs.LogWarning($"LocalTransport could not set permissions on socket file {pipename}", node, RobotRaconteur_LogComponent.Transport);
+                            }
+                        }
                         break;
                     }
                     catch (Exception)
@@ -499,19 +543,22 @@ namespace RobotRaconteurSharp
 
                 string pid_id_fname = Path.Combine(socket_path, "by-nodeid", nodeid.ToString("D") + ".pid");
                 string info_id_fname = Path.Combine(socket_path, "by-nodeid", nodeid.ToString("D") + ".info");
-                string pid_name_fname = Path.Combine(socket_path, "by-nodename", name + ".pid");
-                string info_name_fname = Path.Combine(socket_path, "by-nodename", name + ".info");
 
                 var info = new Dictionary<string, string>();
-                info.Add("nodename", name);
+                info.Add("nodename", name ?? node.NodeName);
                 info.Add("nodeid", nodeid.ToString());
                 info.Add("socket", pipename);
                 info.Add("ServiceStateNonce", node.ServiceStateNonce ?? "");
 
                 h_pid_id_s = NodeDirectoriesUtil.CreatePidFile(pid_id_fname, false);
-                h_pid_name_s = NodeDirectoriesUtil.CreatePidFile(pid_name_fname, true);
                 h_info_id_s = NodeDirectoriesUtil.CreateInfoFile(info_id_fname, info, false);
-                h_info_name_s = NodeDirectoriesUtil.CreateInfoFile(info_name_fname, info, true);
+                if (name != null)
+                {
+                    string pid_name_fname = Path.Combine(socket_path, "by-nodename", name + ".pid");
+                    string info_name_fname = Path.Combine(socket_path, "by-nodename", name + ".info");
+                    h_pid_name_s = NodeDirectoriesUtil.CreatePidFile(pid_name_fname, true);
+                    h_info_name_s = NodeDirectoriesUtil.CreateInfoFile(info_name_fname, info, true);
+                }
 
                 try
                 {
@@ -523,20 +570,23 @@ namespace RobotRaconteurSharp
                         throw;
                 }
 
-                try
+                if (name != null)
                 {
-                    node.NodeName = name;
-                }
-                catch (Exception)
-                {
-                    if (node.NodeName != name)
-                        throw;
+                    try
+                    {
+                        node.NodeName = name;
+                    }
+                    catch (Exception)
+                    {
+                        if (node.NodeName != name)
+                            throw;
+                    }
                 }
 
                 DoListen(socket, pipename, ep).IgnoreResult();
 
                 fds.nodename_lock = nodename_lock;
-                fds.h_nodename_s = nodeid1.fd;
+                fds.h_nodename_s = nodeid1?.fd;
                 fds.nodeid_lock = nodeid_lock;
                 fds.h_pid_id_s = h_pid_id_s;
                 fds.h_pid_name_s = h_pid_name_s;
@@ -602,15 +652,29 @@ namespace RobotRaconteurSharp
         [PublicApi]
         public void StartServerAsNodeID(NodeID nodeid)
         {
-            lock (this)
-            {
-                if (serverstarted) throw new InvalidOperationException("Server already started");
-                serverstarted = true;
-            }
-            if (nodeid.IsAnyNode) throw new InvalidOperationException("Could not initialize server: Invalid NodeID");
+            StartServerAsNodeID(nodeid, false);
+        }
 
-            throw new NotImplementedException();
+        /**
+        <summary>
+        Start the server using the specified NodeID
 
+        The LocalTransport will listen on a UNIX domain socket for incoming clients,
+        using information files and inodes on the local filesystem. This function
+        leaves the NodeName blank, so clients must use NodeID to identify the node.
+        </summary>
+        <remarks>
+        Throws NodeIDAlreadyInUse if another node is using nodeid
+        </remarks>
+        <param name="nodeid">The NodeID</param>
+        <param name="public_">If True, other users can access the server. If False, only
+        the account owner can access the server.</param>
+        */
+        [PublicApi]
+        public void StartServerAsNodeID(NodeID nodeid, bool public_)
+        {
+            if (nodeid == null || nodeid.IsAnyNode) throw new InvalidOperationException("Could not initialize server: Invalid NodeID");
+            StartServer(null, nodeid, public_);
         }
 
 
@@ -682,11 +746,11 @@ namespace RobotRaconteurSharp
         }
 
         /// <summary>
-        /// Returns true if url has scheme "local"
+        /// Returns true if url has scheme "rr+local"
         /// </summary>
         /// <remarks>None</remarks>
         /// <param name="url">The url to check</param>
-        /// <returns>True if url has scheme "local"</returns>
+        /// <returns>True if url has scheme "rr+local"</returns>
         [PublicApi]
         public override bool CanConnectService(string url)
         {
@@ -1411,15 +1475,15 @@ namespace RobotRaconteurSharp
 
         public static LocalTransportNodeLock<T> Lock(T id)
         {
-            if (!nodeids.Add(id))
+            lock (nodeids)
             {
-                return null;
+                if (!nodeids.Add(id))
+                {
+                    return null;
+                }
             }
-            else
-            {
-                var o = new LocalTransportNodeLock<T>() { release_id = id };
-                return o;
-            }
+            var o = new LocalTransportNodeLock<T>() { release_id = id };
+            return o;
         }
 
         T release_id;

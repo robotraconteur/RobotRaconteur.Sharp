@@ -480,10 +480,6 @@ namespace RobotRaconteurSharp
 
 
 
-        /*public Message SendRequest(Message m)
-        {
-            return null;
-        }*/
 
 
         protected internal readonly RobotRaconteurNode node;
@@ -562,11 +558,9 @@ namespace RobotRaconteurSharp
         {
 
 
-            //m.ServicePath = ServiceName;
 
             Message mm = new Message();
             mm.header = new MessageHeader();
-            //mm.header.ReceiverEndpoint = RemoteEndpoint;
             mm.entries.Add(m);
 
             await e.SendMessage(mm, cancel).ConfigureAwait(false);
@@ -583,7 +577,7 @@ namespace RobotRaconteurSharp
         protected void SetSecurityPolicy(ServiceSecurityPolicy policy)
         {
             user_authenticator = policy.Authenticator;
-            security_policies = policy.Policies;
+            security_policies = policy.Policies ?? new Dictionary<string, string>();
 
             if (security_policies.Keys.Contains("requirevaliduser"))
             {
@@ -643,7 +637,6 @@ namespace RobotRaconteurSharp
         {
             servicepath = CanonicalServicePath(servicepath);
 
-            //object obj = null;
             string[] p = servicepath.Split(new char[] { '.' });
 
             string ppath = p[0];
@@ -653,7 +646,6 @@ namespace RobotRaconteurSharp
             {
                 skel = skels[ppath];
             }
-            //obj = skel.uncastobj;
 
             ServiceSkel skel1 = skel;
 
@@ -729,7 +721,10 @@ namespace RobotRaconteurSharp
             {
                 skel.objectlock.AddSkel(skel1);
             }
-            skels[ppath] = skel1;
+            lock (skels)
+            {
+                skels[ppath] = skel1;
+            }
             return skel1;
         }
 
@@ -888,7 +883,6 @@ namespace RobotRaconteurSharp
 
                 else if (m.EntryType == MessageEntryType.CallbackCallRet)
                 {
-                    // Console.WriteLine("Got " + m.TransactionID + " " + m.EntryType + " " + m.MemberName);
                     TaskCompletionSource<MessageEntry> r = null;
                     lock (rec_wait)
                     {
@@ -1225,7 +1219,6 @@ namespace RobotRaconteurSharp
                     {
 
                         await ClientLockOp(m, ret, e).ConfigureAwait(false);
-                        ret.AddElement("return", "OK");
                         return ret;
                     }
 
@@ -1987,7 +1980,6 @@ namespace RobotRaconteurSharp
                     throw monitor_acquire_exception;
                 }
 
-                //wait_event.WaitOne(5000);
                 try
                 {
                     await wait_event.Task.AwaitWithTimeout(5000).ConfigureAwait(false);
@@ -2075,7 +2067,6 @@ namespace RobotRaconteurSharp
 
                     l.Dispose();
 
-                    //obj.RobotRaconteurMonitorExit();
                     monitor_acquired = false;
                     wait_event.TrySetResult(0);
 

@@ -3743,7 +3743,8 @@ namespace RobotRaconteurSharp
                             foreach (var o in obj.Options)
                             {
                                 var r = new Regex("^[ \\t]*pipe[ \\t]+" + m.Name + "[ \\t]+unreliable[ \\t]*$");
-                                if (!r.IsMatch(o))
+                                // As Core: warn when an old style "option pipe <name> unreliable" duplicates the modifier
+                                if (r.IsMatch(o))
                                 {
                                     warnings.Add(new ServiceDefinitionParseException("Invalid member modifier combination: [unreliable]", m.ParseInfo));
                                 }
@@ -3772,7 +3773,7 @@ namespace RobotRaconteurSharp
                     }
                 }
 
-                if (nolock)
+                if (nolockread)
                 {
                     if (s == "nolockread")
                     {
@@ -3804,9 +3805,9 @@ namespace RobotRaconteurSharp
                     {
                         if (urgent_found)
                         {
-                            warnings.Add(new ServiceDefinitionParseException("Invalid member modifier combination: [nolock]", m.ParseInfo));
+                            warnings.Add(new ServiceDefinitionParseException("Invalid member modifier combination: [urgent]", m.ParseInfo));
                         }
-                        nolock_found = true;
+                        urgent_found = true;
                         continue;
                     }
                 }
@@ -3845,7 +3846,7 @@ namespace RobotRaconteurSharp
                 }
                 else
                 {
-                    bool generator_found = false; ;
+                    bool generator_found = false;
                     if (f.ReturnType.ContainerType == DataTypes_ContainerTypes.generator)
                     {
                         if (f.ReturnType.Type == DataTypes.void_t)
@@ -3865,7 +3866,6 @@ namespace RobotRaconteurSharp
                         {
                             throw new ServiceDefinitionVerifyException("Generator return must use generator container", f.ParseInfo);
                         }
-                        //VerifyReturnType(f.ReturnType, def, defs);
                     }
 
                     if (f.Parameters.Count > 0 && f.Parameters.Last().ContainerType == DataTypes_ContainerTypes.generator)
@@ -4007,7 +4007,7 @@ namespace RobotRaconteurSharp
                 return m2.Name;
             }
 
-            throw new ServiceDefinitionVerifyException("Invalid member \"" + m.Name + "\"", m2.ParseInfo);
+            throw new ServiceDefinitionVerifyException("Invalid member \"" + m.Name + "\"", m.ParseInfo);
         }
 
         //cSpell: ignore rrimplements
@@ -4047,7 +4047,7 @@ namespace RobotRaconteurSharp
                 {
                     def2 = def;
                     if (!def.Objects.TryGetValue(e, out obj2))
-                        throw new ServiceDefinitionVerifyException("Object \"" + def.Name + "." + e + " not found to implement", obj.ParseInfo);
+                        throw new ServiceDefinitionVerifyException("Object \"" + def.Name + "." + e + "\" not found to implement", obj.ParseInfo);
                 }
                 else
                 {
@@ -4096,7 +4096,6 @@ namespace RobotRaconteurSharp
         internal static bool CompareTypeDefinition(ServiceDefinition d1, TypeDefinition t1, ServiceDefinition d2, TypeDefinition t2)
         {
             if (t1.Name != t2.Name) return false;
-            //if (t1.ImportedType!=t2.ImportedType) return false;
             if (t1.ArrayType != t2.ArrayType) return false;
             if (t1.ArrayType != DataTypes_ArrayTypes.none)
             {

@@ -92,6 +92,7 @@ namespace RobotRaconteurTest
 
                         await RobotRaconteurSubTest.Pipes.SubscriptionPipeTests.TestPipeSubscription();
                         await RobotRaconteurSubTest.Pipes.PipeClientTests.TestPipeReconnectAfterClose();
+                        await RobotRaconteurSubTest.Pipes.PipeConnectIndexInUseTest.TestPipeConnectIndexInUse();
                         await RobotRaconteurSubTest.Wires.SubscriptionWireTests.TestWireSubscription();
                         await RobotRaconteurSubTest.Wires.WireMemberTests.TestWaitOutValueValid();
 
@@ -124,14 +125,28 @@ namespace RobotRaconteurTest
                         RobDefTypeWalkTests.RunTestTypeWalks();
                         RobDefCommaListTests.RunTestMemberCommaLists();
                         RobDefUniqueNamesTests.RunTestUniqueNames();
+                        SelectRemoteNodeURLTest.RunTestSelectRemoteNodeURLOrder();
+                        NodeIDParseNoDashesTests.RunTestNodeIDParseNoDashes();
+                        NodeNameLogTest.RunTestNodeNameLogged();
+                        NodeSetupLogRecordTest.RunTestNodeSetupLogsToNode();
+                        RandomStringTests.RunTestRandomStringUsesWholeAlphabet();
+                        NodeIDParseTests.RunTestNodeIDParseWholeString();
+                        RobDefModifierWarningsTests.RunTestModifierWarnings();
                         RobDefContinuationTests.RunTestLineContinuationLineNumbers();
                         RobDefEnumOverflowTests.RunTestEnumImplicitValueOverflow();
+                        await LocalServerAsNodeIDTest.RunTestLocalServerAsNodeID();
                         RobDefConstantStructTests.RunTestConstantStructChain();
+                        LocalSocketPermissionsTest.RunTestLocalSocketPermissions();
+                        await MemoryGetLengthCancelTests.RunTestGetLengthCancel();
+                        await SecurityPolicyNullPoliciesTests.RunTestNullPolicies();
+                        DiscoveryNodeNameTests.TestAnnounceWithoutNameKeepsNodeName();
                         await ServiceTests.RunIntraLoopback();
                         await ServiceTests.RunTcpLoopback();
+                        NodeSetupLocalPublicTest.RunTestLocalServerPublicFlag();
                         await ServiceTests.RunTcpWebSocketLoopback();
                         await TlsTests.RunTlsTests();
                         await ServiceTests.RunLocalLoopback();
+                        await LocalPublicServerTests.RunTestPublicServerFound();
 
                         await AttributesTest.RunAttributesTest();
                         await SpecialRequestSingleEntryTest.RunTestSpecialRequestSingleEntry();
@@ -140,6 +155,7 @@ namespace RobotRaconteurTest
                         await ConnectClientOnceTest.RunTestConnectClientOnce();
                         TcpPortZeroTest.TestPortZeroSamePort();
                         await WebSocketConnectTimeoutTest.TestWebSocketConnectTimeoutClosesSocket();
+                        await WebSocketConnectTimeoutTest.TestBrowserWebSocketConnectTimeoutClosesSocket();
                         await Http404ResponseTest.TestHttp404HasBlankLine();
                         await EndpointRemovedOnCloseTest.RunTestEndpointRemovedOnClose();
                         await TestServiceBroadcastMonitorTest.RunTestServiceBroadcastMonitorTest();
@@ -168,11 +184,14 @@ namespace RobotRaconteurTest
                         SubscriptionManagerInitDuplicateTest.TestInitDuplicateName();
                         SubscriptionManagerIsConnectedTest.TestIsConnectedUnknownName();
                         await WireSubscriptionCloseWaitTest.TestCloseWakesWaitInValueValid();
+                        await PipeSubscriptionCloseWaitTest.TestCloseEndsTryReceivePacketWait();
                         await SubscriptionCloseWaitTest.TestCloseWakesGetDefaultClientWait();
 
                         RobotRaconteurSubTest.IdentifierFullMatchTest.TestIdentifierFullMatch();
 
                         await RobotRaconteurSubTest.Wires.SubscriptionUpdateFilterTest.TestUpdateServiceByTypeDisconnectsFiltered();
+                        await RobotRaconteurSubTest.Wires.SubscriptionUpdateFilterTest.TestUpdateServiceByTypeKeepsMatchingClient();
+                        await RobotRaconteurSubTest.Wires.SubscriptionUpdateFilterTest.TestUpdateServiceByTypeConnectsNewMatch();
 
                         MessageSerializationTest.TestPackEnumContainers();
 
@@ -184,6 +203,7 @@ namespace RobotRaconteurTest
                         TimeSpecCompareTests.RunTestTimeSpecCompare();
                         await WallTimerEventTests.RunTestWallTimerEvents();
                         await OneshotTimerRestartTest.TestOneshotStopStart();
+                        await PeriodicTimerExceptionTest.TestPeriodicTimerSurvivesHandlerException();
                         await WallRateSleepTests.RunTestWallRateLateSleep();
                         await PulledServiceTypesTest.TestPulledServiceTypesDefinitionText();
 
@@ -214,7 +234,7 @@ namespace RobotRaconteurTest
                         await RobotRaconteurSubTest.IntraDetectedNodesTests.RunTestIntraGetDetectedNodes();
                         await ReplyEntryTypeTest.TestUnhandledReplyEntryType();
 
-                        ServiceStateNonceTests.RunTestAnnounceNonce(); await ServiceStateNonceTests.RunTestLocalInfoFileNonce();
+                        ServiceStateNonceTests.RunTestAnnounceNonce(); await ServiceStateNonceTests.RunTestLocalInfoFileNonce(); ServiceStateNonceTests.RunTestRegisterServiceContextNonce();
                         await CheckServiceCapabilityTest.TestCheckServiceCapability();
 
                         await RobotRaconteurSharp.Test.FindServiceByTypeIndexTests.RunTestFindServiceByTypeSkippedNode();
@@ -224,6 +244,8 @@ namespace RobotRaconteurTest
                         await ReleaseServicePathTest.TestReleaseServicePathSeparator();
 
                         await RobotRaconteurSubTest.Wires.WireWaitValidTest.TestWaitValueValidAlreadyValid();
+
+                        await RobotRaconteurSubTest.Wires.WireUnicastValueNotSetTest.TestWireUnicastValueNotSet();
 
                         await PipeWaiterTest.TestPipeReceiveWaitReleasesWaiter();
 
@@ -236,6 +258,8 @@ namespace RobotRaconteurTest
                         DiscoveryAnnounceValidationTests.RunTestAnnounceValidation();
                         DiscoveryAnnounceValidationTests.RunTestAnnounceLoopbackSender();
                         await MemoryMaxTransferSizeTests.RunTestMaxTransferSizeTooSmall();
+                        await WireClientDoubleConnectTest.RunTestDoubleConnectKeepsConnection();
+                        await MultiDimMemorySplitCarryTest.RunTestSplitAboveTwoDims();
                         await ServiceLockSessionTests.RunTestReleaseClientLockOtherSession();
                         await ServiceLockAsyncTests.RunTestLockAfterAsyncGetter();
                         await MemoryReplyTest.TestMemoryWriteReplyType();
@@ -332,6 +356,8 @@ namespace RobotRaconteurTest
                         RobDefTest.TestFloatConstantLeadingDecimalPoint();
 
                         await TcpDiscoveryListenRestartTest.TestDiscoveryListeningRestart();
+
+                        await DiscoveryRequestFollowupTest.TestDiscoveryRequestFollowup();
 
                         await TcpWebSocketTargetNodeTest.TestWebSocketConnectChecksNodeID();
 
@@ -432,6 +458,12 @@ namespace RobotRaconteurTest
                 case "pipewaiter":
                     {
                         await PipeWaiterTest.TestPipeReceiveWaitReleasesWaiter();
+                        break;
+                    }
+                // cSpell: ignore wireunicastvaluenotset
+                case "wireunicastvaluenotset":
+                    {
+                        await RobotRaconteurSubTest.Wires.WireUnicastValueNotSetTest.TestWireUnicastValueNotSet();
                         break;
                     }
                 case "wirewaitvalid":
@@ -580,10 +612,131 @@ namespace RobotRaconteurTest
                         TcpPortZeroTest.TestPortZeroSamePort();
                         break;
                     }
+                // cSpell: ignore multidimsplitcarry
+                case "multidimsplitcarry":
+                    {
+                        await MultiDimMemorySplitCarryTest.RunTestSplitAboveTwoDims();
+                        break;
+                    }
+                // cSpell: ignore wiredoubleconnect
+                case "wiredoubleconnect":
+                    {
+                        await WireClientDoubleConnectTest.RunTestDoubleConnectKeepsConnection();
+                        break;
+                    }
+                // cSpell: ignore registerctxnonce
+                case "registerctxnonce":
+                    {
+                        ServiceStateNonceTests.RunTestRegisterServiceContextNonce();
+                        break;
+                    }
+                // cSpell: ignore robdefmodifiers
+                case "robdefmodifiers":
+                    {
+                        RobDefModifierWarningsTests.RunTestModifierWarnings();
+                        break;
+                    }
+                // cSpell: ignore nodeidparse
+                case "nodeidparse":
+                    {
+                        NodeIDParseTests.RunTestNodeIDParseWholeString();
+                        break;
+                    }
+                // cSpell: ignore randomstring
+                case "randomstring":
+                    {
+                        RandomStringTests.RunTestRandomStringUsesWholeAlphabet();
+                        break;
+                    }
+                // cSpell: ignore periodictimerexception
+                case "periodictimerexception":
+                    {
+                        await PeriodicTimerExceptionTest.TestPeriodicTimerSurvivesHandlerException();
+                        break;
+                    }
+                // cSpell: ignore localpublic
+                case "localpublic":
+                    {
+                        await LocalPublicServerTests.RunTestPublicServerFound();
+                        break;
+                    }
+                // cSpell: ignore nodesetuplocalpublic
+                case "nodesetuplocalpublic":
+                    {
+                        NodeSetupLocalPublicTest.RunTestLocalServerPublicFlag();
+                        break;
+                    }
+                // cSpell: ignore nodesetuplogrecord
+                case "nodesetuplogrecord":
+                    {
+                        NodeSetupLogRecordTest.RunTestNodeSetupLogsToNode();
+                        break;
+                    }
+                // cSpell: ignore nodenamelog
+                case "nodenamelog":
+                    {
+                        NodeNameLogTest.RunTestNodeNameLogged();
+                        break;
+                    }
+                // cSpell: ignore discnodename
+                case "discnodename":
+                    {
+                        DiscoveryNodeNameTests.TestAnnounceWithoutNameKeepsNodeName();
+                        break;
+                    }
+                // cSpell: ignore secpolicynull
+                case "secpolicynull":
+                    {
+                        await SecurityPolicyNullPoliciesTests.RunTestNullPolicies();
+                        break;
+                    }
+                // cSpell: ignore memlencancel
+                case "memlencancel":
+                    {
+                        await MemoryGetLengthCancelTests.RunTestGetLengthCancel();
+                        break;
+                    }
+                // cSpell: ignore localsocketperms
+                case "localsocketperms":
+                    {
+                        LocalSocketPermissionsTest.RunTestLocalSocketPermissions();
+                        break;
+                    }
+                // cSpell: ignore nodeidnodashes
+                case "nodeidnodashes":
+                    {
+                        NodeIDParseNoDashesTests.RunTestNodeIDParseNoDashes();
+                        break;
+                    }
+                // cSpell: ignore discoveryrequestfollowup
+                case "discoveryrequestfollowup":
+                    {
+                        await DiscoveryRequestFollowupTest.TestDiscoveryRequestFollowup();
+                        break;
+                    }
+                // cSpell: ignore localserverasnodeid
+                case "localserverasnodeid":
+                    {
+                        await LocalServerAsNodeIDTest.RunTestLocalServerAsNodeID();
+                        break;
+                    }
+                // cSpell: ignore selectremotenodeurl
+                case "selectremotenodeurl":
+                    {
+                        SelectRemoteNodeURLTest.RunTestSelectRemoteNodeURLOrder();
+                        break;
+                    }
+                // cSpell: ignore pipeconnectindexinuse
+                case "pipeconnectindexinuse":
+                    {
+                        await RobotRaconteurSubTest.Pipes.PipeConnectIndexInUseTest.TestPipeConnectIndexInUse();
+                        break;
+                    }
                 // cSpell: ignore wsconnecttimeout
                 case "wsconnecttimeout":
                     {
                         await WebSocketConnectTimeoutTest.TestWebSocketConnectTimeoutClosesSocket();
+                        await WebSocketConnectTimeoutTest.TestBrowserWebSocketConnectTimeoutClosesSocket();
                         break;
                     }
                 case "nodedirtruncate":
@@ -609,6 +762,7 @@ namespace RobotRaconteurTest
                 case "wiresubclosewait":
                     {
                         await WireSubscriptionCloseWaitTest.TestCloseWakesWaitInValueValid();
+                        await PipeSubscriptionCloseWaitTest.TestCloseEndsTryReceivePacketWait();
                         break;
                     }
                 case "subclosewait":
@@ -626,9 +780,22 @@ namespace RobotRaconteurTest
                         await EndpointRemovedOnCloseTest.RunTestEndpointRemovedOnClose();
                         break;
                     }
+                // cSpell: ignore subupdatekeep subupdatenewmatch
+                case "subupdatekeep":
+                    {
+                        await RobotRaconteurSubTest.Wires.SubscriptionUpdateFilterTest.TestUpdateServiceByTypeKeepsMatchingClient();
+                        break;
+                    }
+                case "subupdatenewmatch":
+                    {
+                        await RobotRaconteurSubTest.Wires.SubscriptionUpdateFilterTest.TestUpdateServiceByTypeConnectsNewMatch();
+                        break;
+                    }
                 case "subupdatefilter":
                     {
                         await RobotRaconteurSubTest.Wires.SubscriptionUpdateFilterTest.TestUpdateServiceByTypeDisconnectsFiltered();
+                        await RobotRaconteurSubTest.Wires.SubscriptionUpdateFilterTest.TestUpdateServiceByTypeKeepsMatchingClient();
+                        await RobotRaconteurSubTest.Wires.SubscriptionUpdateFilterTest.TestUpdateServiceByTypeConnectsNewMatch();
                         break;
                     }
                 case "identifierfullmatch":

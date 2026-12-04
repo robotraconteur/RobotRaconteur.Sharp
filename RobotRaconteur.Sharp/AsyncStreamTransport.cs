@@ -534,7 +534,6 @@ namespace RobotRaconteurSharp
                             }
                         }
 
-                        //if (mes.entries[0].EntryType != MessageEntryType.ConnectionTest && mes.entries[0].EntryType != MessageEntryType.ConnectionTestRet)
                         {
                             tlastrec = DateTime.UtcNow;
                         }
@@ -1123,7 +1122,6 @@ namespace RobotRaconteurSharp
                 foreach (var t in streamop_queue)
                 {
                     q1.Add(t);
-                    //t.TrySetException(new ConnectionException("Transport connection closed"));
                 }
 
                 streamop_queue.Clear();
@@ -1133,13 +1131,11 @@ namespace RobotRaconteurSharp
 
                 foreach (var t in CheckStreamCapability_queue)
                 {
-                    //t.TrySetException(new ConnectionException("Transport connection closed"));
                     q2.Add(t);
                 }
 
                 CheckStreamCapability_queue.Clear();
 
-                //CheckStreamCapability_ret.TrySetException(new ConnectionException("Transport connection closed"));
                 r2 = CheckStreamCapability_ret;
                 CheckStreamCapability_ret = null;
                 h1 = clienthandshake_recv_task;
@@ -1168,7 +1164,7 @@ namespace RobotRaconteurSharp
 
         public virtual void CheckConnection(uint endpoint)
         {
-            if (endpoint != LocalEndpoint) throw new InvalidEndpointException("Incorrect Transportendpoint");
+            if (endpoint != LocalEndpoint) throw new InvalidEndpointException("Incorrect TransportEndpoint");
 
             if (!m_Connected) throw new ConnectionException("Transport not connected");
         }
@@ -1703,6 +1699,7 @@ namespace RobotRaconteurSharp
             if (basestream is SslStream)
             {
                 // A second STARTTLS would wrap a new SslStream around the existing one
+                mmret.Error = MessageErrorType.ProtocolError;
                 mmret.AddElement("errorname", "RobotRaconteur.ProtocolError");
                 mmret.AddElement("errorstring", "TLS already active");
                 await SendMessage(mret, default(CancellationToken)).ConfigureAwait(false);
@@ -1974,34 +1971,10 @@ namespace RobotRaconteurSharp
             for (int i = 0; i < chain.ChainElements.Count; i++)
             {
                 var element = chain.ChainElements[i];
-                bool found_ext = false;
-                bool found_crit_ext = false;
-                foreach (var s in element.ChainElementStatus)
-                {
 
-                    if (s.Status == X509ChainStatusFlags.InvalidExtension)
-                    {
-                        found_ext = true;
-                        continue;
-                    }
-
-                    int v1 = (int)s.Status;
-                    int v2 = (int)X509ChainStatusFlags.NoError;
-
-                    if ((int)s.Status == CERT_TRUST_HAS_NOT_SUPPORTED_CRITICAL_EXT)
-                    {
-                        found_crit_ext = true;
-                        continue;
-                    }
-
-                }
-
-                if (!found_ext || !found_crit_ext)
-                {
-                    //TODO: re-enable this oid check
-                    //return false;
-                }
-
+                // Each certificate must carry the Robot Raconteur OID for its role as a critical extension. Checked
+                // on the extensions, not on the element status: only some platforms report the unsupported critical
+                // extension in the chain status
 
                 bool found_rr_oid = false;
 

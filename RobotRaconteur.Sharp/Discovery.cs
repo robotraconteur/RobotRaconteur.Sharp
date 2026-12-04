@@ -367,7 +367,10 @@ namespace RobotRaconteurSharp
                     {
                         var e1 = m_DiscoveredNodes[n.NodeID.ToString()];
                         NodeDiscoveryInfo i = e1.info;
-                        i.NodeName = n.NodeName;
+                        if (!string.IsNullOrEmpty(n.NodeName))
+                        {
+                            i.NodeName = n.NodeName;
+                        }
                         foreach (var url in n.URLs)
                         {
                             if (!i.URLs.Any(x => x.URL == url.URL))
@@ -995,7 +998,7 @@ namespace RobotRaconteurSharp
             }
 
             if (string.IsNullOrEmpty(storage.info.ServiceStateNonce) && string.IsNullOrEmpty(storage.last_update_nonce)
-                && storage.last_update_time != null)
+                && storage.last_update_time != default(DateTime))
             {
                 backoff += 15000;
             }

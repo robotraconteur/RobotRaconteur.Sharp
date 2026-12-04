@@ -49,7 +49,7 @@ namespace RobotRaconteurSharp
     The ArrayMemory class is used to represent a single dimensional numeric
     primitive array. Multidimensional numeric primitive arrays should use
     MultiDimArrayMemory. Valid types for T are `double`, `float`, `sbyte`,
-    `byte`, `short`, `ushort`, `uint`, `uint`, `long`,
+    `byte`, `short`, `ushort`, `int`, `uint`, `long`,
     `ulong`, `bool`, `CDouble`, and `CSingle`.
     </para>
     <para>
@@ -836,7 +836,7 @@ namespace RobotRaconteurSharp
 
         public override Task<ulong> GetLength(CancellationToken cancel = default(CancellationToken))
         {
-            return impl.GetLength();
+            return impl.GetLength(cancel);
         }
 
         private Task<uint> GetMaxTransferSize(CancellationToken cancel)
@@ -1009,26 +1009,21 @@ namespace RobotRaconteurSharp
                     }
                     else
                     {
-                        current_pos[split_dim + 1]++;
-                        if (current_pos[split_dim + 1] >= count[split_dim + 1])
+                        // Advance the dimensions above the split dimension, carrying into the next dimension (as
+                        // Core). Resetting current_pos[split_dim + 1] before the carry test lost the carry, so a
+                        // transfer with two or more dimensions above the split dimension never finished
+                        int j = split_dim + 1;
+                        current_pos[j]++;
+                        while (current_pos[j] >= count[j])
                         {
-                            if (split_dim + 1 == count.Length - 1)
+                            if (j == count.Length - 1)
                             {
                                 done = true;
+                                break;
                             }
-                            else
-                            {
-                                current_pos[split_dim + 1] = 0;
-                                for (int j = split_dim + 2; j < count.Length; j++)
-                                {
-                                    if (current_pos[j - 1] >= count[j - 1])
-                                    {
-                                        current_pos[j]++;
-                                    }
-                                }
-                                if (current_pos[count.Length - 1] >= count[count.Length - 1])
-                                    done = true;
-                            }
+                            current_pos[j] = 0;
+                            j++;
+                            current_pos[j]++;
                         }
                     }
                 }
@@ -1116,26 +1111,21 @@ namespace RobotRaconteurSharp
                     }
                     else
                     {
-                        current_pos[split_dim + 1]++;
-                        if (current_pos[split_dim + 1] >= count[split_dim + 1])
+                        // Advance the dimensions above the split dimension, carrying into the next dimension (as
+                        // Core). Resetting current_pos[split_dim + 1] before the carry test lost the carry, so a
+                        // transfer with two or more dimensions above the split dimension never finished
+                        int j = split_dim + 1;
+                        current_pos[j]++;
+                        while (current_pos[j] >= count[j])
                         {
-                            if (split_dim + 1 == (count.Length - 1))
+                            if (j == count.Length - 1)
                             {
                                 done = true;
+                                break;
                             }
-                            else
-                            {
-                                current_pos[split_dim + 1] = 0;
-                                for (int j = split_dim + 2; j < count.Length; j++)
-                                {
-                                    if (current_pos[j - 1] >= count[j - 1])
-                                    {
-                                        current_pos[j]++;
-                                    }
-                                }
-                                if (current_pos[count.LongLength - 1] >= count[count.LongLength - 1])
-                                    done = true;
-                            }
+                            current_pos[j] = 0;
+                            j++;
+                            current_pos[j]++;
                         }
                     }
                 }
@@ -1276,7 +1266,7 @@ namespace RobotRaconteurSharp
 
     /**
     <summary>
-    Multidimensional pod random access memory region
+    Single dimensional pod random access memory region
     </summary>
     <remarks>
     <para>
@@ -1289,17 +1279,17 @@ namespace RobotRaconteurSharp
     message size limit of the transport.
     </para>
     <para>
-    The PodMultiDimArrayMemory class is used to represent a multidimensional
-    pod array. Single dimensional pod arrays should use PodArrayMemory.
+    The PodArrayMemory class is used to represent a single dimensional pod
+    array. Multidimensional pod arrays should use PodMultiDimArrayMemory.
     Type T must be declared in a service definition using the `pod`
     keyword, and generated using RobotRaconteurGen.
     </para>
     <para>
-    PodMultiDimArrayMemory instances are attached to an MultiDimArray,
+    PodArrayMemory instances are attached to a pod array,
     either when constructed or later using Attach().
     </para>
     <para>
-    PodMultiDimArrayMemory instances returned by clients are special implementations
+    PodArrayMemory instances returned by clients are special implementations
     designed to proxy requests to the service. They cannot be attached
     to an arbitrary array.
     </para>
@@ -1318,10 +1308,10 @@ namespace RobotRaconteurSharp
         }
         /**
         <summary>
-        Construct a new PodMultiDimArrayMemory instance
+        Construct a new PodArrayMemory instance attached to an array
         </summary>
         <remarks>
-        New instance will not be attached to an array.
+        New instance will be constructed attached to an array.
         </remarks>
         */
 
@@ -1378,7 +1368,7 @@ namespace RobotRaconteurSharp
 
         public override Task<ulong> GetLength(CancellationToken cancel = default(CancellationToken))
         {
-            return impl.GetLength();
+            return impl.GetLength(cancel);
         }
 
         private Task<uint> GetMaxTransferSize(CancellationToken cancel)
@@ -1810,7 +1800,7 @@ namespace RobotRaconteurSharp
 
         public override Task<ulong> GetLength(CancellationToken cancel = default(CancellationToken))
         {
-            return impl.GetLength();
+            return impl.GetLength(cancel);
         }
 
         private Task<uint> GetMaxTransferSize(CancellationToken cancel)
@@ -1895,7 +1885,7 @@ namespace RobotRaconteurSharp
         }
         /**
         <summary>
-        Attach PodMultiDimArrayMemory instance to a PodMultiDimArray
+        Attach NamedMultiDimArrayMemory instance to a NamedMultiDimArray
         </summary>
         <remarks>None</remarks>
         <param name="memory">The array to attach</param>

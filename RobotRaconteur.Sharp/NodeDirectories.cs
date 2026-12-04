@@ -472,7 +472,6 @@ namespace RobotRaconteurSharp
             {
                 if (node != null)
                 {
-                    // Assuming you have a suitable logging method in your RobotRaconteurNode class
                     LogWarning($"Error resolving {dirType}: {e.Message}", node, RobotRaconteur_LogComponent.Node, "NodeDirectories");
                 }
             }
@@ -550,7 +549,7 @@ namespace RobotRaconteurSharp
             }
         }
 
-        public static GetUuidForNameAndLockResult GetUuidForNameAndLock(NodeDirectories node_dirs, string name, string[] scope)
+        public static GetUuidForNameAndLockResult GetUuidForNameAndLock(NodeDirectories node_dirs, string name, string[] scope, RobotRaconteurNode node = null)
         {
             NodeID nodeid = null;
 
@@ -680,7 +679,7 @@ namespace RobotRaconteurSharp
                     // NodeID on every start
                     if (!fd.Reset() || !fd.Write(dat))
                     {
-                        LogWarning($"Could not store NodeID for name \"{name}\", using a temporary NodeID", null, RobotRaconteur_LogComponent.Node, "NodeDirectories");
+                        LogWarning($"Could not store NodeID for name \"{name}\", using a temporary NodeID", node, RobotRaconteur_LogComponent.Node, "NodeDirectories");
                     }
                 }
                 else

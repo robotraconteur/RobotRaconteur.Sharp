@@ -578,7 +578,7 @@ namespace RobotRaconteurSharp
          *
          * <param name="identifierName">The identifier name</param>
          * <param name="uuidString">The identifier UUID as a string</param>
-         * @return ServiceSubscriptionFilterAttribute The created attribute
+         * <returns>The created attribute</returns>
          */
         [PublicApi]
         public static ServiceSubscriptionFilterAttribute CreateServiceSubscriptionFilterAttributeIdentifier(string identifierName, string uuidString)
@@ -804,17 +804,6 @@ namespace RobotRaconteurSharp
             return ServiceSubscriptionFilterAttributeGroupDoFilter<object>(Operation, Attributes, Groups, values);
         }
 
-        /*public bool IsMatch(Dictionary<string, object> values)
-        {
-            // TODO: Implementation
-            throw new NotImplementedException();
-        }
-
-        public bool IsMatch(Dictionary<string, string> values)
-        {
-            // TODO: Implementation
-            throw new NotImplementedException();
-        }*/
 
         /// <summary>
         /// Compare the group to a value
@@ -1616,7 +1605,6 @@ namespace RobotRaconteurSharp
                     }
                     try
                     {
-                        //ClientContext.ClientServiceListenerDelegate client_listener = delegate (ClientContext context, ClientServiceListenerEventType evt, object param) { };
                         o = await node.ConnectService(client.urls, client.username, client.credentials, null, ServiceSubscription_ConnectServiceType(node, client.service_type), cancel.Token).ConfigureAwait(false);
                         lock (client)
                         {
@@ -2073,7 +2061,7 @@ for RobotRaconteurNode.SubscribeService()
 </para>
 <para>
 Clients using GetDefaultClient() should not store a reference to the client. It should instead
-call GetDefaultClient() right before using the client to make sure the most recently connection
+call GetDefaultClient() right before using the client to make sure the most recently connected client
 is being used. If possible, SubscribePipe() or SubscribeWire() should be used so the lifecycle
 of pipes and wires can be managed automatically.
 </para>
@@ -2299,6 +2287,11 @@ of pipes and wires can be managed automatically.
 
                 foreach (var c in clients.Values)
                 {
+                    // As Core: claimed clients are left alone
+                    if (c.claimed)
+                    {
+                        continue;
+                    }
                     try
                     {
                         ServiceInfo2 info = new ServiceInfo2();
@@ -2309,15 +2302,15 @@ of pipes and wires can be managed automatically.
                         info.ConnectionURL = c.urls;
                         info.Attributes = node.GetServiceAttributes(c.client);
 
-                        c.erase = true;
-
-
                         Discovery_nodestorage node_storage = new Discovery_nodestorage();
 
                         bool connect = SubscriptionFilterUtil.FilterService(service_types, this.filter, node_storage, info, out var filter_res_urls, out var filter_res, out var filter_node);
 
-                        if (!connect && !c.claimed)
+                        if (!connect)
                         {
+                            // Only clients that no longer match are dropped. Marking every client made a matching
+                            // client be removed, and not reconnected, when it next disconnected
+                            c.erase = true;
                             var client = c.client;
                             try
                             {
@@ -2339,14 +2332,15 @@ of pipes and wires can be managed automatically.
                     {
                         LogDebug(string.Format("Error updating service by type {0}", exp), node, RobotRaconteur_LogComponent.Subscription);
                     }
-
-                    _ = Task.Run(async delegate ()
-                    {
-                        await Task.Delay(250).ConfigureAwait(false);
-                        var cancel = new CancellationTokenSource();
-                        parent.DoUpdateAllDetectedServices(this);
-                    }).IgnoreResult();
                 }
+
+                // Once, after the loop (as Core): inside it, already detected services that now match were never
+                // connected when the subscription had no clients
+                _ = Task.Run(async delegate ()
+                {
+                    await Task.Delay(250).ConfigureAwait(false);
+                    parent.DoUpdateAllDetectedServices(this);
+                }).IgnoreResult();
             }
 
 
@@ -3091,8 +3085,14 @@ an exception.
 
         public void Close()
         {
+            // Mark closed (as Core and WireSubscriptionBase.Close): TryReceivePacketWait checks it
+            lock (this)
+            {
+                closed = true;
+            }
             this.cancel.Cancel();
             parent.PipeSubscriptionClosed(this);
+            recv_packets_waiter.NotifyAll(false);
         }
 #pragma warning disable 1591
         internal protected object ReceivePacketBase()
@@ -3150,7 +3150,14 @@ an exception.
             waiter = recv_packets_waiter.CreateWaiterTask(timeout, cancel.Token);
             using (waiter)
             {
-                await waiter.Task.ConfigureAwait(false);
+                try
+                {
+                    await waiter.Task.ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    // The subscription was closed while waiting: return false below, as Core, instead of throwing
+                }
             }
 
             lock (this)

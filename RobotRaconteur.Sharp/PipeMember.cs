@@ -758,6 +758,12 @@ namespace RobotRaconteurSharp
 
                     rindex = (ret.FindElement("index").CastData<int[]>())[0];
 
+                    // The service chooses the index; as Core, report one already connected as a protocol error
+                    if (pipeendpoints.ContainsKey(rindex))
+                    {
+                        throw new ProtocolException("Pipe index already in use");
+                    }
+
                     PipeEndpoint e;
                     if (early_endpoints.ContainsKey(rindex))
                     {
@@ -903,7 +909,12 @@ namespace RobotRaconteurSharp
                         {
                             index = Int32.Parse(me.ElementName);
                         }
-                        DispatchPacketAck(me, pipeendpoints[index]);
+                        PipeEndpoint pe1;
+                        lock (this)
+                        {
+                            pe1 = pipeendpoints[index];
+                        }
+                        DispatchPacketAck(me, pe1);
                     }
                 }
                 catch { }
@@ -1078,7 +1089,7 @@ namespace RobotRaconteurSharp
                         {
                             pe1 = pipeendpoints[e.LocalEndpoint][index];
                         }
-                        DispatchPacketAck(me, pipeendpoints[e.LocalEndpoint][index]);
+                        DispatchPacketAck(me, pe1);
                     }
                 }
                 catch { }

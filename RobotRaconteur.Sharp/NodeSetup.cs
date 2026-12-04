@@ -712,7 +712,7 @@ namespace RobotRaconteurSharp
             h.Add<bool>("require-tls", "require TLS for network communication", RobotRaconteurNodeSetupFlags.RequireTls);
 
             h.Add<string>("nodename", "node name to use for node", RobotRaconteurNodeSetupFlags.NodeNameOverride);
-            h.Add<string>("nodeid", "node id to use fore node", RobotRaconteurNodeSetupFlags.NodeIdOverride);
+            h.Add<string>("nodeid", "node id to use for node", RobotRaconteurNodeSetupFlags.NodeIdOverride);
             h.Add<int>("tcp-port", "port to listen on for TCP server", RobotRaconteurNodeSetupFlags.TcpPortOverride);
 
             h.Add<string>("log-level", "log level for node");
@@ -847,7 +847,7 @@ namespace RobotRaconteurSharp
                 }
                 catch (Exception e)
                 {
-                    LogDebug("Shutdown after failed node setup failed: " + e.Message);
+                    LogDebug("Shutdown after failed node setup failed: " + e.Message, node, RobotRaconteur_LogComponent.NodeSetup);
                 }
                 throw;
             }
@@ -899,7 +899,7 @@ namespace RobotRaconteurSharp
             ushort tcpPort = (ushort)tcpPortOption;
 
             //LogInfo($"Setting up RobotRaconteurNode version {node.GetRobotRaconteurVersion()} with NodeName: \"{nodeName}\" TCP port: {tcpPort}");
-            LogInfo($"Setting up RobotRaconteurNode with NodeName: \"{nodeName}\" TCP port: {tcpPort}");
+            LogInfo($"Setting up RobotRaconteurNode with NodeName: \"{nodeName}\" TCP port: {tcpPort}", node, RobotRaconteur_LogComponent.NodeSetup);
 
             if (serviceTypes != null)
             {
@@ -957,12 +957,12 @@ namespace RobotRaconteurSharp
 
                 if (config.GetOptionOrDefaultAsBool("local-start-server"))
                 {
-                    //bool publicServer = config.GetOptionOrDefaultAsBool("local-server-public");
+                    // As Core: the local-server-public option (LocalTransportServerPublic flag) makes the server public
+                    bool publicServer = config.GetOptionOrDefaultAsBool("local-server-public");
 
                     if (!string.IsNullOrEmpty(nodeName))
                     {
-                        //local_transport.StartServerAsNodeName(nodeName, publicServer);
-                        local_transport.StartServerAsNodeName(nodeName);
+                        local_transport.StartServerAsNodeName(nodeName, publicServer);
                         nodeNameSet = true;
                         nodeIdSet = true;
                     }
@@ -975,7 +975,7 @@ namespace RobotRaconteurSharp
                     }
                     else
                     {
-                        LogError("Could not start Local transport server, neither NodeName or NodeID specified");
+                        LogError("Could not start Local transport server, neither NodeName or NodeID specified", node, RobotRaconteur_LogComponent.NodeSetup);
                     }
                 }
                 else if (config.GetOptionOrDefaultAsBool("local-start-client") && !string.IsNullOrEmpty(nodeName))
@@ -990,11 +990,6 @@ namespace RobotRaconteurSharp
                     local_transport.EnableNodeDiscoveryListening();
                 }
 
-                // Note: The part about "Always announces due to file watching by clients" was commented out in the original code.
-                // if (config.GetOptionOrDefaultAsBool("discovery-announce-enable"))
-                //{
-                //  Always announces due to file watching by clients
-                //}
 
             }
             if (!string.IsNullOrEmpty(nodeId))
@@ -1007,7 +1002,7 @@ namespace RobotRaconteurSharp
                 {
                     if (node.NodeID.ToString() != nodeId)
                     {
-                        LogError($"User requested NodeID {nodeId} but node was assigned {node.NodeID.ToString()}");
+                        LogError($"User requested NodeID {nodeId} but node was assigned {node.NodeID.ToString()}", node, RobotRaconteur_LogComponent.NodeSetup);
                     }
                 }
             }
@@ -1022,7 +1017,7 @@ namespace RobotRaconteurSharp
                 {
                     if (node.NodeName != nodeName)
                     {
-                        LogError($"User requested NodeName {nodeName} but node was assigned {node.NodeName}");
+                        LogError($"User requested NodeName {nodeName} but node was assigned {node.NodeName}", node, RobotRaconteur_LogComponent.NodeSetup);
                     }
                 }
             }
@@ -1072,7 +1067,7 @@ namespace RobotRaconteurSharp
                         }
                         catch (Exception exp)
                         {
-                            LogError($"Adding tcp-ws-add-origin failed {wsOrigin}: {exp.Message}");
+                            LogError($"Adding tcp-ws-add-origin failed {wsOrigin}: {exp.Message}", node, RobotRaconteur_LogComponent.NodeSetup);
                         }
                     }
                 }
@@ -1090,7 +1085,7 @@ namespace RobotRaconteurSharp
                         }
                         catch (Exception exp)
                         {
-                            LogError($"Removing tcp-ws-remove-origin failed {wsOrigin}: {exp.Message}");
+                            LogError($"Removing tcp-ws-remove-origin failed {wsOrigin}: {exp.Message}", node, RobotRaconteur_LogComponent.NodeSetup);
                         }
                     }
                 }
@@ -1195,7 +1190,7 @@ namespace RobotRaconteurSharp
             }*/
             this.config = config;
 
-            LogTrace("Node setup complete");
+            LogTrace("Node setup complete", node, RobotRaconteur_LogComponent.NodeSetup);
         }
 #pragma warning restore 1591
 
@@ -1591,7 +1586,7 @@ namespace RobotRaconteurSharp
     </para>
     <para>
     4. Start LocalTransport (default enabled)
-    1. Configure the node to use the specified NodeName, and load the NodeID from the filesystem based
+    1. Configure the node to use the specified NodeName, and load the NodeID from the filesystem
     based on the NodeName. NodeID will be automatically generated if not previously used.
     1. If "public" option is set, the transport will listen for all local users (default disabled)
     2. Start the LocalTransport server to listen for incoming connections with the specified NodeName and NodeID
@@ -1605,7 +1600,7 @@ namespace RobotRaconteurSharp
     or using the port sharer (default enabled using specified port)
     2. Disable Message Format Version 4 (default enabled) and/or String Table
     (default disabled) if specified in flags or command line
-    3. Start TcpTranport discovery announce and listening (default enabled)
+    3. Start TcpTransport discovery announce and listening (default enabled)
     4. Load TLS certificate and set if TLS is specified on command line (default disabled)
     5. Process WebSocket origin command line options
     </para>
@@ -1798,12 +1793,12 @@ namespace RobotRaconteurSharp
     </para>
     <para>
     4. Start LocalTransport (default enabled)
-    1. Configure the node to use the specified NodeName, and load the NodeID from the filesystem based
+    1. Configure the node to use the specified NodeName, and load the NodeID from the filesystem
     based on the NodeName. NodeID will be automatically generated if not previously used.
     1. If "public" option is set, the transport will listen for all local users (default disabled)
     2. Start the LocalTransport server to listen for incoming connections with the specified NodeName and NodeID
     3. Start LocalTransport discovery announce and listening (default enabled)
-    3. Disable Message Format Version 4 (default enabled) and/or String Table (default disabled) if
+    4. Disable Message Format Version 4 (default enabled) and/or String Table (default disabled) if
     specified on command line
     </para>
     <para>
@@ -1812,7 +1807,7 @@ namespace RobotRaconteurSharp
     or using the port sharer (default enabled using specified port)
     2. Disable Message Format Version 4 (default enabled) and/or String Table
     (default disabled) if specified in flags or command line
-    3. Start TcpTranport discovery announce and listening (default enabled)
+    3. Start TcpTransport discovery announce and listening (default enabled)
     4. Load TLS certificate and set if TLS is specified on command line (default enabled, required)
     5. Process WebSocket origin command line options
     </para>

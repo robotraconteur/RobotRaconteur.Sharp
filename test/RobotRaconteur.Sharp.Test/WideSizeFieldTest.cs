@@ -140,6 +140,7 @@ namespace RobotRaconteurTest
                         RRAssert.AreEqual(el1.ElementType, DataTypes.int32_t);
                         RRAssert.AreEqual(el1.CastData<int[]>()[0], 42);
                     }
+            Console.WriteLine("WideSizeFieldTest.TestWideSizeFields passed");
         }
 
         // A size smaller than the bytes already read for it must be rejected, not wrap around
@@ -161,6 +162,7 @@ namespace RobotRaconteurTest
                 }
                 RRAssert.IsTrue(err is ProtocolException);
             }
+            Console.WriteLine("WideSizeFieldTest.TestSizeSmallerThanOwnField passed");
         }
     }
 }

@@ -1699,6 +1699,7 @@ namespace RobotRaconteurSharp
 
         public void Read4(ArrayBinaryReader r)
         {
+            uint start = r.Position;
             string magic = r.ReadString8(4);
             if (magic != "RRAC")
                 throw new ProtocolException("Incorrect message magic");
@@ -1709,7 +1710,12 @@ namespace RobotRaconteurSharp
 
             HeaderLength = r.ReadUintX();
 
-            r.PushRelativeLimit(HeaderLength - 10 - ArrayBinaryWriter.GetUintXByteCount(HeaderLength));
+            // HeaderLength counts from the start of the magic. Size fields may be wider than the minimum uint_x
+            // encoding (writers can reserve space and fill in the size afterwards), so use the bytes actually read.
+            uint header_read = r.Position - start;
+            if (HeaderLength < header_read)
+                throw new ProtocolException("Invalid message header size");
+            r.PushRelativeLimit(HeaderLength - header_read);
 
             MessageFlags_ = r.ReadByte();
 
@@ -2136,9 +2142,14 @@ namespace RobotRaconteurSharp
 
         public void Read4(ArrayBinaryReader r)
         {
+            uint start = r.Position;
             EntrySize = r.ReadUintX();
 
-            r.PushRelativeLimit(EntrySize - ArrayBinaryWriter.GetUintXByteCount(EntrySize));
+            // EntrySize includes the size field itself, which may be wider than the minimum uint_x encoding
+            uint size_len = r.Position - start;
+            if (EntrySize < size_len)
+                throw new ProtocolException("Message entry too short");
+            r.PushRelativeLimit(EntrySize - size_len);
 
             EntryFlags = r.ReadByte();
             EntryType = (MessageEntryType)r.ReadUInt16();
@@ -2726,8 +2737,14 @@ namespace RobotRaconteurSharp
         }
         public void Read4(ArrayBinaryReader r)
         {
+            uint start = r.Position;
             ElementSize = r.ReadUintX();
-            r.PushRelativeLimit(ElementSize - ArrayBinaryWriter.GetUintXByteCount(ElementSize));
+
+            // ElementSize includes the size field itself, which may be wider than the minimum uint_x encoding
+            uint size_len = r.Position - start;
+            if (ElementSize < size_len)
+                throw new ProtocolException("Message element too short");
+            r.PushRelativeLimit(ElementSize - size_len);
 
             ElementFlags = r.ReadByte();
 

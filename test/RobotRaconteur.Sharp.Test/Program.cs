@@ -293,6 +293,10 @@ namespace RobotRaconteurTest
 
                         MessageSerializationTest.TestVarValueComplexBool();
 
+                        WideSizeFieldTest.TestWideSizeFields();
+
+                        WideSizeFieldTest.TestSizeSmallerThanOwnField();
+
                         RobDefTest.TestTypeDefinitionEquality();
 
                         RobDefTest.TestTypeDefinitionMultiDimSingleToString();

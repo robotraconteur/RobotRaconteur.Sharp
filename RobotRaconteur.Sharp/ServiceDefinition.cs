@@ -3750,12 +3750,15 @@ namespace RobotRaconteurSharp
                 {
                     if (s == "unreliable")
                     {
+                        // As Core: the options are checked for the first unreliable modifier only, the others are
+                        // already reported as repeated. Checking them for each took time and warnings quadratic in
+                        // their number
                         var obj = m.ServiceEntry;
-                        if (obj != null)
+                        if (obj != null && !unreliable_found)
                         {
+                            var r = new Regex("^[ \\t]*pipe[ \\t]+" + m.Name + "[ \\t]+unreliable[ \\t]*$");
                             foreach (var o in obj.Options)
                             {
-                                var r = new Regex("^[ \\t]*pipe[ \\t]+" + m.Name + "[ \\t]+unreliable[ \\t]*$");
                                 // As Core: warn when an old style "option pipe <name> unreliable" duplicates the modifier
                                 if (r.IsMatch(o))
                                 {

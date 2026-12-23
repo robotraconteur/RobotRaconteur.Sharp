@@ -139,6 +139,7 @@ namespace RobotRaconteurTest
                         RobDefModifierBacktrackTest.RunTestModifierBacktrack();
                         RobDefModifierParamNameTest.RunTestModifierParamName();
                         RobDefModifierEndAnchorTest.RunTestModifierEndAnchor();
+                        RobDefUnreliableWarningsTest.RunTestUnreliableWarnings();
                         RobDefContinuationTests.RunTestLineContinuationLineNumbers();
                         RobDefEnumOverflowTests.RunTestEnumImplicitValueOverflow();
                         await LocalServerAsNodeIDTest.RunTestLocalServerAsNodeID();
@@ -683,6 +684,12 @@ namespace RobotRaconteurTest
                 case "robdefrecursionerror":
                     {
                         RobDefRecursionCheckErrorTest.RunTestRecursionCheckError();
+                        break;
+                    }
+                // cSpell: ignore robdefunreliable
+                case "robdefunreliable":
+                    {
+                        RobDefUnreliableWarningsTest.RunTestUnreliableWarnings();
                         break;
                     }
                 // cSpell: ignore robdefmodifiers

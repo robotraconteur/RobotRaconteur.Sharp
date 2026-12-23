@@ -128,6 +128,7 @@ namespace RobotRaconteurTest
                         RobDefRepeatedImportTest.RunTestRepeatedImport();
                         RobDefZeroLengthArrayTest.RunTestZeroLengthArrayToString();
                         RobDefStandardConformanceTests.RunTestStandardConformance();
+                        RobDefRecursionCheckErrorTest.RunTestRecursionCheckError();
                         SelectRemoteNodeURLTest.RunTestSelectRemoteNodeURLOrder();
                         NodeIDParseNoDashesTests.RunTestNodeIDParseNoDashes();
                         NodeNameLogTest.RunTestNodeNameLogged();
@@ -676,6 +677,12 @@ namespace RobotRaconteurTest
                 case "robdefconformance":
                     {
                         RobDefStandardConformanceTests.RunTestStandardConformance();
+                        break;
+                    }
+                // cSpell: ignore robdefrecursionerror
+                case "robdefrecursionerror":
+                    {
+                        RobDefRecursionCheckErrorTest.RunTestRecursionCheckError();
                         break;
                     }
                 // cSpell: ignore robdefmodifiers

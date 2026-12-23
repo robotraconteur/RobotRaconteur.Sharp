@@ -4376,10 +4376,12 @@ namespace RobotRaconteurSharp
 
                 if (p.Type.Type == DataTypes.namedtype_t)
                 {
+                    // As Core: strut may be a pod or namedarray that has not been verified yet, when it is declared
+                    // after the one that uses it, so a field of another kind is a verify error and not an internal error
                     var nt_def = VerifyResolveNamedType(p.Type, defs);
                     var et_def = nt_def as ServiceEntryDefinition;
-                    if (et_def == null) throw new InternalErrorException("");
-                    if (et_def.EntryType != entry_type && et_def.EntryType != DataTypes.namedarray_t) throw new InternalErrorException("");
+                    if (et_def == null || (et_def.EntryType != entry_type && et_def.EntryType != DataTypes.namedarray_t))
+                        throw new ServiceDefinitionVerifyException("Pods and namedarrays must only contain numeric, pod, and namedarray types", e.ParseInfo);
 
                     if (visiting.Contains(et_def.ResolveQualifiedName()))
                     {
@@ -4968,8 +4970,8 @@ namespace RobotRaconteurSharp
                 {
                     var nt_def = p.Type.ResolveNamedType(other_defs, node, client);
                     var et_def = nt_def as ServiceEntryDefinition;
-                    if (et_def == null) throw new InternalErrorException("");
-                    if (et_def.EntryType != DataTypes.namedarray_t) throw new InternalErrorException("");
+                    if (et_def == null || et_def.EntryType != DataTypes.namedarray_t)
+                        throw new ServiceDefinitionException("namedarray must only contain numeric and namedarray types: " + def.Name);
 
                     if (n.Contains(et_def.ResolveQualifiedName()))
                     {

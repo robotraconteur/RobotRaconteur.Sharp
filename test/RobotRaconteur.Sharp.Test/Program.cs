@@ -166,6 +166,7 @@ namespace RobotRaconteurTest
                         await ExtraImportsTest.TestExtraImportsElementName();
 
                         RobotRaconteurSubTest.AttributeRegexFullMatchTest.TestAttributeRegexFullMatch();
+                        RobDefIntLeadingZeroTest.RunTestIntLeadingZero();
 
                         await CurrentEndpointAsyncTest.TestCurrentEndpointAfterAwait();
 
@@ -842,6 +843,12 @@ namespace RobotRaconteurTest
                 case "currentendpointasync":
                     {
                         await CurrentEndpointAsyncTest.TestCurrentEndpointAfterAwait();
+                        break;
+                    }
+                // cSpell: ignore robdefintleadingzero
+                case "robdefintleadingzero":
+                    {
+                        RobDefIntLeadingZeroTest.RunTestIntLeadingZero();
                         break;
                     }
                 case "attributeregexfullmatch":

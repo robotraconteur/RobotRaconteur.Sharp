@@ -14,17 +14,22 @@ namespace RobotRaconteurSharp.Test
     {
         static public async Task RunAttributesTest()
         {
-            using (var nodes = new TestNodeConfig("testprog", true, false, false))
+            // IntraTransport hands the connect reply to the client without serializing it
+            using (var nodes = new TestNodeConfig("testprog", true, false, true))
             {
-                var urls = nodes.GetServiceUrl("RobotRaconteurTestService");
+                foreach (var scheme in new[] { "rr+tcp", "rr+intra" })
+                {
+                    var urls = nodes.GetServiceUrl("RobotRaconteurTestService", scheme);
 
-                var c = (com.robotraconteur.testing.TestService1.testroot)await nodes.client_node.ConnectService(urls[0]);
-                var attr = nodes.client_node.GetServiceAttributes(c);
+                    var c = (com.robotraconteur.testing.TestService1.testroot)await nodes.client_node.ConnectService(urls[0]);
+                    var attr = nodes.client_node.GetServiceAttributes(c);
 
-                RRAssert.IsTrue(attr != null);
-                RRAssert.Equals(attr.Count, 2);
-                RRAssert.Equals((string)attr["test"], "This is a test attribute");
-                RRAssert.Equals((int[])attr["test2"], new int[] { 42 });
+                    RRAssert.IsTrue(attr != null);
+                    RRAssert.AreEqual(attr.Count, 2);
+                    RRAssert.AreEqual((string)attr["test"], "This is a test attribute");
+                    RRAssert.IsTrue(((int[])attr["test2"]).SequenceEqual(new int[] { 42 }));
+                    await nodes.client_node.DisconnectService(c);
+                }
             }
         }
 

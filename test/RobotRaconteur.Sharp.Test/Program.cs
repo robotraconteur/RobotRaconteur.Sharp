@@ -893,6 +893,11 @@ namespace RobotRaconteurTest
                         await RobotRaconteurSubTest.DefaultClientTest.TestDefaultClientSkipsConnecting();
                         break;
                     }
+                case "attributes":
+                    {
+                        await AttributesTest.RunAttributesTest();
+                        break;
+                    }
                 case "skelobjecttype":
                     {
                         await SkelObjectTypeTest.TestSkelObjectTypeName();

@@ -2096,7 +2096,8 @@ namespace RobotRaconteurSharp
                     break;
                 case DataTypes_ArrayTypes.array:
                     {
-                        o.Write("[" + (ArrayLength[0] != 0 ? ((ArrayLength[0]) + (ArrayVarLength ? "-" : "")).ToString() : "") + "]");
+                        // As Core: a fixed array of length zero is written [0]; [] is a variable length array
+                        o.Write("[" + ((ArrayLength[0] != 0 || !ArrayVarLength) ? ((ArrayLength[0]) + (ArrayVarLength ? "-" : "")).ToString() : "") + "]");
                         break;
                     }
                 case DataTypes_ArrayTypes.multidimarray:

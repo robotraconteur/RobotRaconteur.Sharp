@@ -126,6 +126,7 @@ namespace RobotRaconteurTest
                         RobDefCommaListTests.RunTestMemberCommaLists();
                         RobDefUniqueNamesTests.RunTestUniqueNames();
                         RobDefRepeatedImportTest.RunTestRepeatedImport();
+                        RobDefZeroLengthArrayTest.RunTestZeroLengthArrayToString();
                         SelectRemoteNodeURLTest.RunTestSelectRemoteNodeURLOrder();
                         NodeIDParseNoDashesTests.RunTestNodeIDParseNoDashes();
                         NodeNameLogTest.RunTestNodeNameLogged();
@@ -662,6 +663,12 @@ namespace RobotRaconteurTest
                 case "robdefmodifieranchor":
                     {
                         RobDefModifierEndAnchorTest.RunTestModifierEndAnchor();
+                        break;
+                    }
+                // cSpell: ignore robdefzeroarray
+                case "robdefzeroarray":
+                    {
+                        RobDefZeroLengthArrayTest.RunTestZeroLengthArrayToString();
                         break;
                     }
                 // cSpell: ignore robdefmodifiers

@@ -1555,7 +1555,7 @@ namespace RobotRaconteurSharp
 
                                 if (def.Implements.Any())
                                 {
-                                    var implements = def.Implements.ToList();
+                                    var implements = ServiceDefinitionUtil.QualifyImplements(objtype_s.Item1, def.Implements);
                                     eret.AddElement("objectimplements", PackListType<string>(implements, null));
                                 }
                             }
@@ -1753,7 +1753,7 @@ namespace RobotRaconteurSharp
 
                                 if (def.Implements.Any())
                                 {
-                                    var implements = def.Implements;
+                                    var implements = ServiceDefinitionUtil.QualifyImplements(objtype_s.Item1, def.Implements);
                                     eret.AddElement("objectimplements", PackListType<string>(implements, null));
                                 }
                             }

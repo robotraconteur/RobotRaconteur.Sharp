@@ -917,6 +917,14 @@ namespace RobotRaconteurSharp
                     ret = new MessageEntry(MessageEntryType.ObjectTypeNameRet, m.MemberName);
                     string objtype = await GetObjectType(m.ServicePath, v);
                     ret.AddElement("objecttype", objtype);
+
+                    var objtype_s = ServiceDefinitionUtil.SplitQualifiedName(objtype);
+                    if (node.GetServiceType(objtype_s.Item1).ServiceDef().Objects.TryGetValue(objtype_s.Item2, out var def)
+                        && def.Implements.Any())
+                    {
+                        var implements = ServiceDefinitionUtil.QualifyImplements(objtype_s.Item1, def.Implements);
+                        ret.AddElement("objectimplements", node.PackListType<string>(implements, null));
+                    }
                 }
 
             }

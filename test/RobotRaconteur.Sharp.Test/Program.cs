@@ -184,6 +184,7 @@ namespace RobotRaconteurTest
                         await AllowObjectLockPolicyTests.RunTestAllowObjectLockPolicy();
                         await PreAuthMessageLimitTests.RunTestPreAuthMessageLimit();
                         await SkelObjectTypeTest.TestSkelObjectTypeName();
+                        await ObjectTypeNameImplementsTest.RunTestObjectTypeNameImplements();
 
                         await RobotRaconteurSubTest.DefaultClientTest.TestDefaultClientSkipsConnecting();
 
@@ -895,6 +896,11 @@ namespace RobotRaconteurTest
                 case "skelobjecttype":
                     {
                         await SkelObjectTypeTest.TestSkelObjectTypeName();
+                        break;
+                    }
+                case "objecttypenameimplements":
+                    {
+                        await ObjectTypeNameImplementsTest.RunTestObjectTypeNameImplements();
                         break;
                     }
                 case "currentendpointasync":

@@ -3406,6 +3406,12 @@ namespace RobotRaconteurSharp
             return Tuple.Create(name.Substring(0, pos), name.Substring(pos + 1, name.Length - pos - 1));
         }
 
+        // Implements names of objects in the same service definition are stored unqualified
+        internal static List<string> QualifyImplements(string service_name, IEnumerable<string> implements)
+        {
+            return implements.Select(x => x.Contains(".") ? x : service_name + "." + x).ToList();
+        }
+
         internal static void VerifyVersionSupport(ServiceDefinition def, uint major, uint minor, string msg)
         {
             var def_version = def.StdVer;

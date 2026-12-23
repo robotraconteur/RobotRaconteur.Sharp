@@ -84,7 +84,7 @@ namespace RobotRaconteurSharp
          * <remarks>None</remarks>
          */
         [PublicApi]
-        public const string Version = "0.22.4";
+        public const string Version = "0.22.5";
 
         private NodeID m_NodeID;
         /**

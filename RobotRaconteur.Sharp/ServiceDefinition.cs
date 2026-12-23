@@ -180,6 +180,12 @@ namespace RobotRaconteurSharp
             internal const string RR_HEX_REGEX = "[+\\-]?0x[\\da-fA-F]+";
             internal const string RR_FLOAT_REGEX = "[+\\-]?(?:(?:0|[1-9]\\d*)(?:\\.\\d*)?|(?:\\.\\d+))(?:[eE][+\\-]?\\d+)?";
             internal const string RR_NUMBER_REGEX = "(?:" + RR_INT_REGEX + "|" + RR_HEX_REGEX + "|" + RR_FLOAT_REGEX + ")";
+            // One parameter of a modifier. Every integer is also a float, so RR_NUMBER_REGEX matches it two ways, and a list
+            // of N parameters that does not match was tried 2^N times. A parameter is followed by blanks and a comma or
+            // a closing parenthesis, and none of those can be part of a parameter, so only one end position passes the
+            // lookahead: the atomic group keeps that one match and accepts the same parameters as before. The modifier
+            // regexes also take the blanks after the first parameter atomically, so they are not split two ways
+            internal const string RR_MODIFIER_PARAM_REGEX = "(?>(?:" + RR_NUMBER_REGEX + "|" + RR_NAME_REGEX + ")(?=[ \\t]*[,)]))";
 
             internal static void ServiceDefinition_FromStringFormat_common(Regex r, string l, string keyword, ref List<string> vec, ref ServiceDefinitionParseInfo parse_info)
             {
@@ -1376,7 +1382,7 @@ namespace RobotRaconteurSharp
 
             if (res.Count > 0)
             {
-                var r_modifier = new Regex("^[ \\t]*" + detail.ServiceDefinitionUtil.RR_NAME_REGEX + "(?:\\([ \\t]*(?:" + detail.ServiceDefinitionUtil.RR_NUMBER_REGEX + "|" + detail.ServiceDefinitionUtil.RR_NAME_REGEX + ")[ \\t]*(?:,[ \\t]*(?:" + detail.ServiceDefinitionUtil.RR_NUMBER_REGEX + "|" + detail.ServiceDefinitionUtil.RR_NAME_REGEX + "))*[ \\t]*\\))?");
+                var r_modifier = new Regex("^[ \\t]*" + detail.ServiceDefinitionUtil.RR_NAME_REGEX + "(?:\\([ \\t]*" + detail.ServiceDefinitionUtil.RR_MODIFIER_PARAM_REGEX + "(?>[ \\t]*)(?:,[ \\t]*" + detail.ServiceDefinitionUtil.RR_MODIFIER_PARAM_REGEX + ")*[ \\t]*\\))?");
                 foreach (var s2 in res)
                 {
                     if (!r_modifier.IsMatch(s2))
@@ -3674,10 +3680,8 @@ namespace RobotRaconteurSharp
         internal static void VerifyModifier(string modifier_str, MemberDefinition m, ref List<Exception> warnings)
         {
             var r_modifier = new Regex("^[ \\t]*" + detail.ServiceDefinitionUtil.RR_NAME_REGEX
-                + "(?:\\([ \\t]*((?:" + detail.ServiceDefinitionUtil.RR_NUMBER_REGEX + "|"
-                + detail.ServiceDefinitionUtil.RR_NAME_REGEX + ")[ \\t]*(?:,[ \\t]*(?:"
-                + detail.ServiceDefinitionUtil.RR_NUMBER_REGEX + "|"
-                + detail.ServiceDefinitionUtil.RR_NAME_REGEX + "))*)[ \\t]*\\))?");
+                + "(?:\\([ \\t]*(" + detail.ServiceDefinitionUtil.RR_MODIFIER_PARAM_REGEX
+                + "(?>[ \\t]*)(?:,[ \\t]*" + detail.ServiceDefinitionUtil.RR_MODIFIER_PARAM_REGEX + ")*)[ \\t]*\\))?");
 
             var r_match = r_modifier.Match(modifier_str);
             if (!r_match.Success)

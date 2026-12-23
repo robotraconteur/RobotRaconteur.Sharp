@@ -3525,6 +3525,9 @@ namespace RobotRaconteurSharp
 
             if (c.Type.Type == DataTypes.namedtype_t)
             {
+                // As Core: struct constants are declared with the struct keyword, not the name of a type
+                if (c.Type.TypeString != "struct")
+                    throw new ServiceDefinitionVerifyException("Error in constant " + c.Name + ": invalid constant type \"" + c.Type.TypeString + "\"", c.ParseInfo);
                 VerifyConstantStruct(c, def, constants, new List<string>(), new HashSet<string>());
 
             }
@@ -3633,7 +3636,8 @@ namespace RobotRaconteurSharp
 
                 return;
             }
-            if (t.Type == DataTypes.vector_t || t.Type == DataTypes.dictionary_t || t.Type == DataTypes.object_t || t.Type == DataTypes.varvalue_t || t.Type == DataTypes.varobject_t || t.Type == DataTypes.multidimarray_t) return;
+            // As Core: object and varobject are only valid as objref types, and objref members do not use VerifyType
+            if (t.Type == DataTypes.vector_t || t.Type == DataTypes.dictionary_t || t.Type == DataTypes.varvalue_t || t.Type == DataTypes.multidimarray_t) return;
             if (t.Type == DataTypes.namedtype_t)
             {
                 var nt = VerifyResolveNamedType(t, defs);
@@ -3673,6 +3677,7 @@ namespace RobotRaconteurSharp
 
             {
                 VerifyType(t, def, defs);
+                VerifyName(t.Name, def, t.ParseInfo);
                 if (names.Contains(t.Name))
                     throw new ServiceDefinitionVerifyException("Parameters must have unique names", t.ParseInfo);
                 names.Add(t.Name);
@@ -3977,6 +3982,10 @@ namespace RobotRaconteurSharp
             {
                 VerifyType(m2.Type, def, defs);
                 VerifyModifiers(m, true, false, true, true, false, false, ref warnings);
+                if (m2.Type.ContainerType != DataTypes_ContainerTypes.none)
+                {
+                    throw new ServiceDefinitionVerifyException("Memory member must not have a container type", m2.ParseInfo);
+                }
                 if (!DataTypeUtil.IsNumber(m2.Type.Type))
                 {
                     if (m2.Type.Type != DataTypes.namedtype_t)
@@ -4325,6 +4334,18 @@ namespace RobotRaconteurSharp
                     if (!CompareMember(m2, ee)) throw new ServiceDefinitionVerifyException("Member \"" + ee.Name + "\" in object \"" + obj.Name + "\" does not match implemented member", m2.ParseInfo);
                 }
 
+                // As Core: the implementing object must also declare each constant of the implemented object, with the
+                // same type and value
+                foreach (var ee in e.obj.Constants.Values)
+                {
+                    ConstantDefinition c2;
+                    if (!obj.Constants.TryGetValue(ee.Name, out c2))
+                        throw new ServiceDefinitionVerifyException("Object \"" + obj.Name + "\" does not implement required constant \"" + ee.Name + "\"", obj.ParseInfo);
+
+                    if (c2.Type.ToString() != ee.Type.ToString() || c2.Value.Trim() != ee.Value.Trim())
+                        throw new ServiceDefinitionVerifyException("Constant \"" + ee.Name + "\" in object \"" + obj.Name + "\" does not match implemented constant", c2.ParseInfo);
+                }
+
             }
 
         }
@@ -4635,10 +4656,12 @@ namespace RobotRaconteurSharp
                     VerifyVersionSupport(e, 0, 9, "Service definition standard version 0.9 or greater required for \"using\" keyword");
                 }
 
+                var using_qualified_names = new HashSet<string>();
                 foreach (var ee in e.Using)
                 {
                     string name = ee.UnqualifiedName;
                     if (names.Contains(name)) throw new ServiceDefinitionVerifyException("Service definition \"" + e.Name + "\" contains multiple high level names \"" + name + "\"", ee.ParseInfo);
+                    if (!using_qualified_names.Add(ee.QualifiedName)) throw new ServiceDefinitionVerifyException("Service definition \"" + e.Name + "\" aliases \"" + ee.QualifiedName + "\" more than once", ee.ParseInfo);
                     VerifyUsing(ee, e, importeddefs);
                     names.Add(name);
 

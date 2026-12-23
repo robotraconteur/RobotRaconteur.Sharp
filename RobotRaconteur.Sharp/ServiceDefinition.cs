@@ -4592,6 +4592,13 @@ namespace RobotRaconteurSharp
                 foreach (var ee in e.Imports)
 
                 {
+                    // As Core: a repeated import is a warning and not an error (released service definitions contain
+                    // them). Dictionary.Add threw ArgumentException for it
+                    if (importeddefs.ContainsKey(ee))
+                    {
+                        warnings.Add(new ServiceDefinitionParseException("Service definition \"" + e.Name + "\" imports \"" + ee + "\" more than once", e.ParseInfo));
+                        continue;
+                    }
                     foreach (var ee2 in def.Values)
 
                     {

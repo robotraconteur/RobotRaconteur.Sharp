@@ -125,6 +125,7 @@ namespace RobotRaconteurTest
                         RobDefTypeWalkTests.RunTestTypeWalks();
                         RobDefCommaListTests.RunTestMemberCommaLists();
                         RobDefUniqueNamesTests.RunTestUniqueNames();
+                        RobDefRepeatedImportTest.RunTestRepeatedImport();
                         SelectRemoteNodeURLTest.RunTestSelectRemoteNodeURLOrder();
                         NodeIDParseNoDashesTests.RunTestNodeIDParseNoDashes();
                         NodeNameLogTest.RunTestNodeNameLogged();
@@ -632,6 +633,12 @@ namespace RobotRaconteurTest
                 case "registerctxnonce":
                     {
                         ServiceStateNonceTests.RunTestRegisterServiceContextNonce();
+                        break;
+                    }
+                // cSpell: ignore robdefrepeatedimport
+                case "robdefrepeatedimport":
+                    {
+                        RobDefRepeatedImportTest.RunTestRepeatedImport();
                         break;
                     }
                 // cSpell: ignore robdefmodifiers

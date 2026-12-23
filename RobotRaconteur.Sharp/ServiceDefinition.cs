@@ -1382,7 +1382,8 @@ namespace RobotRaconteurSharp
 
             if (res.Count > 0)
             {
-                var r_modifier = new Regex("^[ \\t]*" + detail.ServiceDefinitionUtil.RR_NAME_REGEX + "(?:\\([ \\t]*" + detail.ServiceDefinitionUtil.RR_MODIFIER_PARAM_REGEX + "(?>[ \\t]*)(?:,[ \\t]*" + detail.ServiceDefinitionUtil.RR_MODIFIER_PARAM_REGEX + ")*[ \\t]*\\))?");
+                // \z: the whole modifier must match, as Core's regex_match, not only its name
+                var r_modifier = new Regex("^[ \\t]*" + detail.ServiceDefinitionUtil.RR_NAME_REGEX + "(?:\\([ \\t]*" + detail.ServiceDefinitionUtil.RR_MODIFIER_PARAM_REGEX + "(?>[ \\t]*)(?:,[ \\t]*" + detail.ServiceDefinitionUtil.RR_MODIFIER_PARAM_REGEX + ")*[ \\t]*\\))?\\z");
                 foreach (var s2 in res)
                 {
                     if (!r_modifier.IsMatch(s2))
@@ -3679,9 +3680,10 @@ namespace RobotRaconteurSharp
 
         internal static void VerifyModifier(string modifier_str, MemberDefinition m, ref List<Exception> warnings)
         {
+            // \z: the whole modifier must match, as Core's regex_match, not only its name
             var r_modifier = new Regex("^[ \\t]*" + detail.ServiceDefinitionUtil.RR_NAME_REGEX
                 + "(?:\\([ \\t]*(" + detail.ServiceDefinitionUtil.RR_MODIFIER_PARAM_REGEX
-                + "(?>[ \\t]*)(?:,[ \\t]*" + detail.ServiceDefinitionUtil.RR_MODIFIER_PARAM_REGEX + ")*)[ \\t]*\\))?");
+                + "(?>[ \\t]*)(?:,[ \\t]*" + detail.ServiceDefinitionUtil.RR_MODIFIER_PARAM_REGEX + ")*)[ \\t]*\\))?\\z");
 
             var r_match = r_modifier.Match(modifier_str);
             if (!r_match.Success)

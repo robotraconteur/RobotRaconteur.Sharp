@@ -42,17 +42,27 @@ namespace RobotRaconteurSharp.Test
         {
             // 40 parameters: 2^40 steps before the fix
             var mod = "x(" + string.Join(",", Enumerable.Repeat("1", 40)) + ",+)";
+            string[] mods = { mod, "x(" + string.Join(" , ", Enumerable.Repeat("1", 40)) + " , +)",
+                              "x(" + string.Join(",", Enumerable.Repeat("07", 40)) + ",+)" };
             var sw = Stopwatch.StartNew();
-            ParseAndVerify("property double p [" + mod + "]");
-            ParseAndVerify("property double p [x(" + string.Join(" , ", Enumerable.Repeat("1", 40)) + " , +)]");
-            ParseAndVerify("property double p [x(" + string.Join(",", Enumerable.Repeat("07", 40)) + ",+)]");
+            foreach (var m in mods)
+            {
+                // The modifier does not match: rejected when parsed, and when verified if set in code
+                RRAssert.ThrowsException<ServiceDefinitionParseException>(() => ParseAndVerify("property double p [" + m + "]"));
+                var parse_warnings = new List<Exception>();
+                var def = new ServiceDefinition();
+                def.FromString("service example.modbacktrack\n\nstdver 0.10\n\nobject O\nproperty double p [x(1)]\nend\n", ref parse_warnings);
+                def.Objects["O"].Members["p"].Modifiers[0] = m;
+                var warnings = new List<Exception>();
+                RRAssert.ThrowsException<ServiceDefinitionVerifyException>(() => ServiceDefinitionUtil.VerifyServiceDefinitions(new Dictionary<string, ServiceDefinition> { { def.Name, def } }, ref warnings));
+            }
             Console.WriteLine("RobDefModifierBacktrackTest: 40 parameters took {0} ms", sw.ElapsedMilliseconds);
             RRAssert.IsTrue(sw.ElapsedMilliseconds < 5000);
 
             // Modifier parameters still checked: an unknown name warns, numbers and known constants do not
             RRAssert.IsTrue(ParseAndVerify("property double p [x(1, 25, C)]").All(w => !w.Message.Contains("Could not verify modifier parameters")));
             RRAssert.IsTrue(ParseAndVerify("property double p [x(1, D)]").Any(w => w.Message.Contains("Could not verify modifier parameters")));
-            RRAssert.IsTrue(ParseAndVerify("property double p [x(07, D)]").Any(w => w.Message.Contains("Could not verify modifier parameters")));
+            RRAssert.IsTrue(ParseAndVerify("property double p [x(7, D)]").Any(w => w.Message.Contains("Could not verify modifier parameters")));
 
             // The new regexes accept and capture the same as the old ones
             var old_parse = new Regex(OLD_PARSE);

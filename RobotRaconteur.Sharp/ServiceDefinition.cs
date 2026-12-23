@@ -3697,7 +3697,8 @@ namespace RobotRaconteurSharp
                     throw new ServiceDefinitionVerifyException("Invalid modifier parameters: [" + modifier_str + "]", m.ParseInfo);
                 }
 
-                var r_name = new Regex(detail.ServiceDefinitionUtil.RR_NAME_REGEX);
+                // The whole parameter must be a name, as Core's regex_match: "0x1F" and "2.5e3" contain names
+                var r_name = new Regex("^" + detail.ServiceDefinitionUtil.RR_NAME_REGEX + "$");
                 foreach (var p1 in modifier_params)
                 {
                     var p = p1.Trim();

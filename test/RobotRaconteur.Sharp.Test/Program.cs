@@ -134,6 +134,7 @@ namespace RobotRaconteurTest
                         NodeIDParseTests.RunTestNodeIDParseWholeString();
                         RobDefModifierWarningsTests.RunTestModifierWarnings();
                         RobDefModifierBacktrackTest.RunTestModifierBacktrack();
+                        RobDefModifierParamNameTest.RunTestModifierParamName();
                         RobDefContinuationTests.RunTestLineContinuationLineNumbers();
                         RobDefEnumOverflowTests.RunTestEnumImplicitValueOverflow();
                         await LocalServerAsNodeIDTest.RunTestLocalServerAsNodeID();
@@ -648,6 +649,12 @@ namespace RobotRaconteurTest
                 case "robdefmodifierbacktrack":
                     {
                         RobDefModifierBacktrackTest.RunTestModifierBacktrack();
+                        break;
+                    }
+                // cSpell: ignore robdefmodparamname
+                case "robdefmodparamname":
+                    {
+                        RobDefModifierParamNameTest.RunTestModifierParamName();
                         break;
                     }
                 // cSpell: ignore robdefmodifiers

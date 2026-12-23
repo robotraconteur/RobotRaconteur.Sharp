@@ -3619,7 +3619,7 @@ namespace RobotRaconteurSharp
                 return;
 
             }
-            if (t.Type == DataTypes.string_t)
+            if (t.Type == DataTypes.string_t || t.Type == DataTypes.varvalue_t)
             {
                 if (t.ArrayType != DataTypes_ArrayTypes.none) throw new ServiceDefinitionVerifyException("Invalid Robot Raconteur data type \"" + t.ToString() + "\"", t.ParseInfo);
 

@@ -167,6 +167,7 @@ namespace RobotRaconteurTest
 
                         RobotRaconteurSubTest.AttributeRegexFullMatchTest.TestAttributeRegexFullMatch();
                         RobDefIntLeadingZeroTest.RunTestIntLeadingZero();
+                        RobDefVarValueArrayTest.RunTestVarValueArray();
 
                         await CurrentEndpointAsyncTest.TestCurrentEndpointAfterAwait();
 
@@ -849,6 +850,12 @@ namespace RobotRaconteurTest
                 case "robdefintleadingzero":
                     {
                         RobDefIntLeadingZeroTest.RunTestIntLeadingZero();
+                        break;
+                    }
+                // cSpell: ignore robdefvarvaluearray
+                case "robdefvarvaluearray":
+                    {
+                        RobDefVarValueArrayTest.RunTestVarValueArray();
                         break;
                     }
                 case "attributeregexfullmatch":

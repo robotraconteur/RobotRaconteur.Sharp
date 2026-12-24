@@ -200,7 +200,8 @@ namespace RobotRaconteurTest
             // Signed constants written as zero must parse (TrimStart('0') produced an empty string)
             var c = new ConstantDefinition((ServiceDefinition)null);
             c.FromString("constant int32 c1 0");
-            c.FromString("constant int8 c1 00");
+            // A decimal integer is 0 or starts with 1-9 (standard, Numeric Literals)
+            RRAssert.ThrowsException<ServiceDefinitionParseException>(() => c.FromString("constant int8 c1 00"));
             c.FromString("constant int16 c1 0x0");
             c.FromString("constant int32 c1 -0x0");
             c.FromString("constant int32 c1 0x10");

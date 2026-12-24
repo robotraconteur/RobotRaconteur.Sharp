@@ -176,10 +176,16 @@ namespace RobotRaconteurSharp
             internal const string RR_TYPE_REGEX = "(?:[a-zA-Z](?:\\w*[a-zA-Z0-9])?)(?:\\.[a-zA-Z](?:\\w*[a-zA-Z0-9])?)*";
             internal const string RR_QUALIFIED_TYPE_REGEX = "(?:[a-zA-Z](?:\\w*[a-zA-Z0-9])?)(?:\\.[a-zA-Z](?:\\w*[a-zA-Z0-9])?)+";
             internal const string RR_TYPE2_REGEX = "(?:[a-zA-Z](?:\\w*[a-zA-Z0-9])?)(?:\\.[a-zA-Z](?:\\w*[a-zA-Z0-9])?)*(?:\\[[0-9\\,\\*\\-]*\\])?(?:\\{\\w{1,16}\\})?";
-            internal const string RR_INT_REGEX = "[+\\-]?\\d+";
+            internal const string RR_INT_REGEX = "[+\\-]?(?:0|[1-9]\\d*)";
             internal const string RR_HEX_REGEX = "[+\\-]?0x[\\da-fA-F]+";
             internal const string RR_FLOAT_REGEX = "[+\\-]?(?:(?:0|[1-9]\\d*)(?:\\.\\d*)?|(?:\\.\\d+))(?:[eE][+\\-]?\\d+)?";
             internal const string RR_NUMBER_REGEX = "(?:" + RR_INT_REGEX + "|" + RR_HEX_REGEX + "|" + RR_FLOAT_REGEX + ")";
+            // One parameter of a modifier. Every integer is also a float, so RR_NUMBER_REGEX matches it two ways, and a list
+            // of N parameters that does not match was tried 2^N times. A parameter is followed by blanks and a comma or
+            // a closing parenthesis, and none of those can be part of a parameter, so only one end position passes the
+            // lookahead: the atomic group keeps that one match and accepts the same parameters as before. The modifier
+            // regexes also take the blanks after the first parameter atomically, so they are not split two ways
+            internal const string RR_MODIFIER_PARAM_REGEX = "(?>(?:" + RR_NUMBER_REGEX + "|" + RR_NAME_REGEX + ")(?=[ \\t]*[,)]))";
 
             internal static void ServiceDefinition_FromStringFormat_common(Regex r, string l, string keyword, ref List<string> vec, ref ServiceDefinitionParseInfo parse_info)
             {
@@ -1376,7 +1382,8 @@ namespace RobotRaconteurSharp
 
             if (res.Count > 0)
             {
-                var r_modifier = new Regex("^[ \\t]*" + detail.ServiceDefinitionUtil.RR_NAME_REGEX + "(?:\\([ \\t]*(?:" + detail.ServiceDefinitionUtil.RR_NUMBER_REGEX + "|" + detail.ServiceDefinitionUtil.RR_NAME_REGEX + ")[ \\t]*(?:,[ \\t]*(?:" + detail.ServiceDefinitionUtil.RR_NUMBER_REGEX + "|" + detail.ServiceDefinitionUtil.RR_NAME_REGEX + "))*[ \\t]*\\))?");
+                // \z: the whole modifier must match, as Core's regex_match, not only its name
+                var r_modifier = new Regex("^[ \\t]*" + detail.ServiceDefinitionUtil.RR_NAME_REGEX + "(?:\\([ \\t]*" + detail.ServiceDefinitionUtil.RR_MODIFIER_PARAM_REGEX + "(?>[ \\t]*)(?:,[ \\t]*" + detail.ServiceDefinitionUtil.RR_MODIFIER_PARAM_REGEX + ")*[ \\t]*\\))?\\z");
                 foreach (var s2 in res)
                 {
                     if (!r_modifier.IsMatch(s2))
@@ -2089,7 +2096,8 @@ namespace RobotRaconteurSharp
                     break;
                 case DataTypes_ArrayTypes.array:
                     {
-                        o.Write("[" + (ArrayLength[0] != 0 ? ((ArrayLength[0]) + (ArrayVarLength ? "-" : "")).ToString() : "") + "]");
+                        // As Core: a fixed array of length zero is written [0]; [] is a variable length array
+                        o.Write("[" + ((ArrayLength[0] != 0 || !ArrayVarLength) ? ((ArrayLength[0]) + (ArrayVarLength ? "-" : "")).ToString() : "") + "]");
                         break;
                     }
                 case DataTypes_ArrayTypes.multidimarray:
@@ -3376,6 +3384,11 @@ namespace RobotRaconteurSharp
     [PublicApi]
     public static class ServiceDefinitionUtil
     {
+        // As Core: the longest chain of struct constants, pods and namedarrays, imports or implements, each using the
+        // next, that is accepted. The walks that check them recurse once per entry of a chain, so a longer chain could
+        // overflow the stack. Each walk returns the length of the longest chain that starts at its entry
+        internal const int MaxNestingDepth = 64;
+
         /**
         <summary>
         Split a qualified name into its service definition name and unqualified name parts
@@ -3391,6 +3404,12 @@ namespace RobotRaconteurSharp
             int pos = name.LastIndexOf('.');
             if (pos < 0) return Tuple.Create((string)null, name);
             return Tuple.Create(name.Substring(0, pos), name.Substring(pos + 1, name.Length - pos - 1));
+        }
+
+        // Implements names of objects in the same service definition are stored unqualified
+        internal static List<string> QualifyImplements(string service_name, IEnumerable<string> implements)
+        {
+            return implements.Select(x => x.Contains(".") ? x : service_name + "." + x).ToList();
         }
 
         internal static void VerifyVersionSupport(ServiceDefinition def, uint major, uint minor, string msg)
@@ -3476,11 +3495,14 @@ namespace RobotRaconteurSharp
         // (it was one shared list, so a constant referenced by two fields was taken for a recursive one). verified
         // holds the struct constants already checked, so a constant used by several fields is walked once instead of
         // once per path
-        internal static void VerifyConstantStruct(ConstantDefinition c, ServiceDefinition def, Dictionary<string, ConstantDefinition> constants, List<string> parent_types, HashSet<string> verified = null)
+        internal static int VerifyConstantStruct(ConstantDefinition c, ServiceDefinition def, Dictionary<string, ConstantDefinition> constants, List<string> parent_types, Dictionary<string, int> verified = null)
         {
             var fields = c.ValueToStructFields();
             parent_types = new List<string>(parent_types);
             parent_types.Add(c.Name);
+            if (parent_types.Count > MaxNestingDepth)
+                throw new ServiceDefinitionVerifyException("Error in constant " + c.Name + ": struct constants nested too deep", c.ParseInfo);
+            int height = 1;
             foreach (var e in fields)
             {
                 VerifyName(e.Name, def, c.ParseInfo);
@@ -3496,9 +3518,16 @@ namespace RobotRaconteurSharp
                     if (f.Name == e.ConstantRefName)
                     {
                         found = true;
-                        if (f.Type.Type == DataTypes.namedtype_t && !(verified != null && verified.Contains(f.Name)))
+                        if (f.Type.Type == DataTypes.namedtype_t)
                         {
-                            VerifyConstantStruct(f, def, constants, parent_types, verified);
+                            int h;
+                            if (verified == null || !verified.TryGetValue(f.Name, out h))
+                            {
+                                h = VerifyConstantStruct(f, def, constants, parent_types, verified);
+                            }
+                            if (parent_types.Count + h > MaxNestingDepth)
+                                throw new ServiceDefinitionVerifyException("Error in constant " + c.Name + ": struct constants nested too deep", c.ParseInfo);
+                            height = Math.Max(height, h + 1);
                         }
                         break;
                     }
@@ -3507,7 +3536,8 @@ namespace RobotRaconteurSharp
                 if (!found) throw new ServiceDefinitionVerifyException("Error in constant " + c.Name + "\": struct field " + e.ConstantRefName + " not found", c.ParseInfo);
             }
 
-            verified?.Add(c.Name);
+            if (verified != null) verified[c.Name] = height;
+            return height;
         }
 
         internal static string VerifyConstant(ConstantDefinition c, ServiceDefinition def, Dictionary<string, ConstantDefinition> constants)
@@ -3517,7 +3547,10 @@ namespace RobotRaconteurSharp
 
             if (c.Type.Type == DataTypes.namedtype_t)
             {
-                VerifyConstantStruct(c, def, constants, new List<string>(), new HashSet<string>());
+                // As Core: struct constants are declared with the struct keyword, not the name of a type
+                if (c.Type.TypeString != "struct")
+                    throw new ServiceDefinitionVerifyException("Error in constant " + c.Name + ": invalid constant type \"" + c.Type.TypeString + "\"", c.ParseInfo);
+                VerifyConstantStruct(c, def, constants, new List<string>(), new Dictionary<string, int>());
 
             }
 
@@ -3619,13 +3652,14 @@ namespace RobotRaconteurSharp
                 return;
 
             }
-            if (t.Type == DataTypes.string_t)
+            if (t.Type == DataTypes.string_t || t.Type == DataTypes.varvalue_t)
             {
                 if (t.ArrayType != DataTypes_ArrayTypes.none) throw new ServiceDefinitionVerifyException("Invalid Robot Raconteur data type \"" + t.ToString() + "\"", t.ParseInfo);
 
                 return;
             }
-            if (t.Type == DataTypes.vector_t || t.Type == DataTypes.dictionary_t || t.Type == DataTypes.object_t || t.Type == DataTypes.varvalue_t || t.Type == DataTypes.varobject_t || t.Type == DataTypes.multidimarray_t) return;
+            // As Core: object and varobject are only valid as objref types, and objref members do not use VerifyType
+            if (t.Type == DataTypes.vector_t || t.Type == DataTypes.dictionary_t || t.Type == DataTypes.varvalue_t || t.Type == DataTypes.multidimarray_t) return;
             if (t.Type == DataTypes.namedtype_t)
             {
                 var nt = VerifyResolveNamedType(t, defs);
@@ -3665,6 +3699,7 @@ namespace RobotRaconteurSharp
 
             {
                 VerifyType(t, def, defs);
+                VerifyName(t.Name, def, t.ParseInfo);
                 if (names.Contains(t.Name))
                     throw new ServiceDefinitionVerifyException("Parameters must have unique names", t.ParseInfo);
                 names.Add(t.Name);
@@ -3673,11 +3708,10 @@ namespace RobotRaconteurSharp
 
         internal static void VerifyModifier(string modifier_str, MemberDefinition m, ref List<Exception> warnings)
         {
+            // \z: the whole modifier must match, as Core's regex_match, not only its name
             var r_modifier = new Regex("^[ \\t]*" + detail.ServiceDefinitionUtil.RR_NAME_REGEX
-                + "(?:\\([ \\t]*((?:" + detail.ServiceDefinitionUtil.RR_NUMBER_REGEX + "|"
-                + detail.ServiceDefinitionUtil.RR_NAME_REGEX + ")[ \\t]*(?:,[ \\t]*(?:"
-                + detail.ServiceDefinitionUtil.RR_NUMBER_REGEX + "|"
-                + detail.ServiceDefinitionUtil.RR_NAME_REGEX + "))*)[ \\t]*\\))?");
+                + "(?:\\([ \\t]*(" + detail.ServiceDefinitionUtil.RR_MODIFIER_PARAM_REGEX
+                + "(?>[ \\t]*)(?:,[ \\t]*" + detail.ServiceDefinitionUtil.RR_MODIFIER_PARAM_REGEX + ")*)[ \\t]*\\))?\\z");
 
             var r_match = r_modifier.Match(modifier_str);
             if (!r_match.Success)
@@ -3693,7 +3727,8 @@ namespace RobotRaconteurSharp
                     throw new ServiceDefinitionVerifyException("Invalid modifier parameters: [" + modifier_str + "]", m.ParseInfo);
                 }
 
-                var r_name = new Regex(detail.ServiceDefinitionUtil.RR_NAME_REGEX);
+                // The whole parameter must be a name, as Core's regex_match: "0x1F" and "2.5e3" contain names
+                var r_name = new Regex("^" + detail.ServiceDefinitionUtil.RR_NAME_REGEX + "$");
                 foreach (var p1 in modifier_params)
                 {
                     var p = p1.Trim();
@@ -3737,12 +3772,15 @@ namespace RobotRaconteurSharp
                 {
                     if (s == "unreliable")
                     {
+                        // As Core: the options are checked for the first unreliable modifier only, the others are
+                        // already reported as repeated. Checking them for each took time and warnings quadratic in
+                        // their number
                         var obj = m.ServiceEntry;
-                        if (obj != null)
+                        if (obj != null && !unreliable_found)
                         {
+                            var r = new Regex("^[ \\t]*pipe[ \\t]+" + m.Name + "[ \\t]+unreliable[ \\t]*$");
                             foreach (var o in obj.Options)
                             {
-                                var r = new Regex("^[ \\t]*pipe[ \\t]+" + m.Name + "[ \\t]+unreliable[ \\t]*$");
                                 // As Core: warn when an old style "option pipe <name> unreliable" duplicates the modifier
                                 if (r.IsMatch(o))
                                 {
@@ -3969,6 +4007,10 @@ namespace RobotRaconteurSharp
             {
                 VerifyType(m2.Type, def, defs);
                 VerifyModifiers(m, true, false, true, true, false, false, ref warnings);
+                if (m2.Type.ContainerType != DataTypes_ContainerTypes.none)
+                {
+                    throw new ServiceDefinitionVerifyException("Memory member must not have a container type", m2.ParseInfo);
+                }
                 if (!DataTypeUtil.IsNumber(m2.Type.Type))
                 {
                     if (m2.Type.Type != DataTypes.namedtype_t)
@@ -4022,7 +4064,7 @@ namespace RobotRaconteurSharp
         {
             // Each object's inherited types are collected once: walking the implements tree once per path took 2^N
             // steps (and built 2^N nodes) for a chain where each object implements the earlier ones
-            var done = new Dictionary<string, HashSet<string>>();
+            var done = new Dictionary<string, Tuple<HashSet<string>, int>>();
             var direct = get_implements_direct(obj, def, defs);
             get_implements_all(obj, def, defs, done, new HashSet<string>());
             var out_ = new rrimplements();
@@ -4064,7 +4106,7 @@ namespace RobotRaconteurSharp
 
         // All the types obj inherits, checking on the way that each object directly implements every type its
         // implemented types inherit
-        static HashSet<string> get_implements_all(ServiceEntryDefinition obj, ServiceDefinition def, Dictionary<string, ServiceDefinition> defs, Dictionary<string, HashSet<string>> done, HashSet<string> visiting)
+        static Tuple<HashSet<string>, int> get_implements_all(ServiceEntryDefinition obj, ServiceDefinition def, Dictionary<string, ServiceDefinition> defs, Dictionary<string, Tuple<HashSet<string>, int>> done, HashSet<string> visiting)
         {
             string name = def.Name + "." + obj.Name;
             if (done.TryGetValue(name, out var r))
@@ -4072,13 +4114,18 @@ namespace RobotRaconteurSharp
                 return r;
             }
             visiting.Add(name);
+            if (visiting.Count > MaxNestingDepth) throw new ServiceDefinitionVerifyException("Implements nested too deep in \"" + name + "\"", obj.ParseInfo);
+            int height = 1;
             var direct = get_implements_direct(obj, def, defs);
             var direct_names = new HashSet<string>(direct.Select(x => x.Item1));
             var all = new HashSet<string>(direct_names);
             foreach (var d in direct)
             {
                 if (visiting.Contains(d.Item1)) throw new ServiceDefinitionVerifyException("Recursive implements between \"" + name + "\" and \"" + d.Item1 + "\"", obj.ParseInfo);
-                var inherited = get_implements_all(d.Item3, d.Item2, defs, done, visiting);
+                var inherited_h = get_implements_all(d.Item3, d.Item2, defs, done, visiting);
+                if (visiting.Count + inherited_h.Item2 > MaxNestingDepth) throw new ServiceDefinitionVerifyException("Implements nested too deep in \"" + name + "\"", obj.ParseInfo);
+                height = Math.Max(height, inherited_h.Item2 + 1);
+                var inherited = inherited_h.Item1;
                 foreach (var i in inherited)
                 {
                     if (!direct_names.Contains(i))
@@ -4089,8 +4136,9 @@ namespace RobotRaconteurSharp
                 }
             }
             visiting.Remove(name);
-            done[name] = all;
-            return all;
+            var ret = Tuple.Create(all, height);
+            done[name] = ret;
+            return ret;
         }
 
         internal static bool CompareTypeDefinition(ServiceDefinition d1, TypeDefinition t1, ServiceDefinition d2, TypeDefinition t2)
@@ -4317,6 +4365,18 @@ namespace RobotRaconteurSharp
                     if (!CompareMember(m2, ee)) throw new ServiceDefinitionVerifyException("Member \"" + ee.Name + "\" in object \"" + obj.Name + "\" does not match implemented member", m2.ParseInfo);
                 }
 
+                // As Core: the implementing object must also declare each constant of the implemented object, with the
+                // same type and value
+                foreach (var ee in e.obj.Constants.Values)
+                {
+                    ConstantDefinition c2;
+                    if (!obj.Constants.TryGetValue(ee.Name, out c2))
+                        throw new ServiceDefinitionVerifyException("Object \"" + obj.Name + "\" does not implement required constant \"" + ee.Name + "\"", obj.ParseInfo);
+
+                    if (c2.Type.ToString() != ee.Type.ToString() || c2.Value.Trim() != ee.Value.Trim())
+                        throw new ServiceDefinitionVerifyException("Constant \"" + ee.Name + "\" in object \"" + obj.Name + "\" does not match implemented constant", c2.ParseInfo);
+                }
+
             }
 
         }
@@ -4325,7 +4385,7 @@ namespace RobotRaconteurSharp
         // Checks that no pod or namedarray contains itself. done holds the types already checked: walking every path
         // took 2^N steps for a chain where each type uses the earlier one twice. Names are qualified, so a type that
         // uses a type with the same name from another service definition is not taken for recursion
-        internal static void VerifyStructure_check_recursion(ServiceEntryDefinition strut, Dictionary<string, ServiceDefinition> defs, HashSet<string> visiting, HashSet<string> done, DataTypes entry_type)
+        internal static int VerifyStructure_check_recursion(ServiceEntryDefinition strut, Dictionary<string, ServiceDefinition> defs, HashSet<string> visiting, Dictionary<string, int> done, DataTypes entry_type)
         {
             if (strut.EntryType != entry_type && strut.EntryType != DataTypes.namedarray_t)
             {
@@ -4333,11 +4393,14 @@ namespace RobotRaconteurSharp
             }
 
             string name = strut.ResolveQualifiedName();
-            if (done.Contains(name))
+            if (done.TryGetValue(name, out var done_height))
             {
-                return;
+                return done_height;
             }
             visiting.Add(name);
+            if (visiting.Count > MaxNestingDepth)
+                throw new ServiceDefinitionVerifyException("namedarray/pod nested too deep in \"" + strut.Name + "\"", strut.ParseInfo);
+            int height = 1;
 
             foreach (MemberDefinition e in strut.Members.Values)
 
@@ -4347,21 +4410,27 @@ namespace RobotRaconteurSharp
 
                 if (p.Type.Type == DataTypes.namedtype_t)
                 {
+                    // As Core: strut may be a pod or namedarray that has not been verified yet, when it is declared
+                    // after the one that uses it, so a field of another kind is a verify error and not an internal error
                     var nt_def = VerifyResolveNamedType(p.Type, defs);
                     var et_def = nt_def as ServiceEntryDefinition;
-                    if (et_def == null) throw new InternalErrorException("");
-                    if (et_def.EntryType != entry_type && et_def.EntryType != DataTypes.namedarray_t) throw new InternalErrorException("");
+                    if (et_def == null || (et_def.EntryType != entry_type && et_def.EntryType != DataTypes.namedarray_t))
+                        throw new ServiceDefinitionVerifyException("Pods and namedarrays must only contain numeric, pod, and namedarray types", e.ParseInfo);
 
                     if (visiting.Contains(et_def.ResolveQualifiedName()))
                     {
                         throw new ServiceDefinitionVerifyException("Recursive namedarray/pod detected in " + strut.Name, strut.ParseInfo);
                     }
 
-                    VerifyStructure_check_recursion(et_def, defs, visiting, done, entry_type);
+                    int h = VerifyStructure_check_recursion(et_def, defs, visiting, done, entry_type);
+                    if (visiting.Count + h > MaxNestingDepth)
+                        throw new ServiceDefinitionVerifyException("namedarray/pod nested too deep in \"" + strut.Name + "\"", strut.ParseInfo);
+                    height = Math.Max(height, h + 1);
                 }
             }
             visiting.Remove(name);
-            done.Add(name);
+            done[name] = height;
+            return height;
         }
 
         internal static void VerifyStructure_common(ServiceEntryDefinition strut, ServiceDefinition def, Dictionary<string, ServiceDefinition> defs, ref List<Exception> warnings, DataTypes entry_type)
@@ -4471,7 +4540,7 @@ namespace RobotRaconteurSharp
 
             if (entry_type == DataTypes.pod_t)
             {
-                VerifyStructure_check_recursion(strut, defs, new HashSet<string>(), new HashSet<string>(), DataTypes.pod_t);
+                VerifyStructure_check_recursion(strut, defs, new HashSet<string>(), new Dictionary<string, int>(), DataTypes.pod_t);
             }
 
             if (entry_type == DataTypes.namedarray_t)
@@ -4506,11 +4575,15 @@ namespace RobotRaconteurSharp
         internal class rrimports
         {
             public ServiceDefinition def;
+            // length of the longest import chain that starts at def
+            public int height = 1;
             public List<rrimports> imported = new List<rrimports>();
         };
 
-        internal static rrimports get_imports(ServiceDefinition def, Dictionary<string, ServiceDefinition> defs, ServiceDefinition rootdef = null, HashSet<string> parent_defs = null)
+        internal static rrimports get_imports(ServiceDefinition def, Dictionary<string, ServiceDefinition> defs, ServiceDefinition rootdef = null, HashSet<string> parent_defs = null, Dictionary<string, rrimports> done = null)
         {
+            if (done == null) done = new Dictionary<string, rrimports>();
+            if (done.TryGetValue(def.Name, out var done_imp)) return done_imp;
             rrimports out_ = new rrimports();
             out_.def = def;
             if (def.Imports.Count == 0) return out_;
@@ -4519,6 +4592,7 @@ namespace RobotRaconteurSharp
 
             parent_defs = parent_defs == null ? new HashSet<string>() : new HashSet<string>(parent_defs);
             parent_defs.Add(def.Name);
+            if (parent_defs.Count > MaxNestingDepth) throw new ServiceDefinitionVerifyException("Imports nested too deep in \"" + def.Name + "\"", def.ParseInfo);
 
             foreach (var e in def.Imports)
 
@@ -4527,10 +4601,15 @@ namespace RobotRaconteurSharp
                 if (!defs.TryGetValue(e, out def2)) throw new ServiceDefinitionVerifyException("Service definition \"" + e + "\" not found", def.ParseInfo);
                 if (def2.Name == rootdef.Name) throw new ServiceDefinitionVerifyException("Recursive imports between \"" + def.Name + "\" and \"" + rootdef.Name + "\"", def.ParseInfo);
                 if (parent_defs.Contains(def2.Name)) throw new ServiceDefinitionVerifyException("Recursive imports between \"" + def.Name + "\" and \"" + def2.Name + "\"", def.ParseInfo);
-                rrimports imp2 = get_imports(def2, defs, rootdef, parent_defs);
+                // Each imported definition is walked once (done): walking it once per path took 2^N steps for a chain
+                // where each definition imports the two before it
+                rrimports imp2 = get_imports(def2, defs, rootdef, parent_defs, done);
+                if (parent_defs.Count + imp2.height > MaxNestingDepth) throw new ServiceDefinitionVerifyException("Imports nested too deep in \"" + def.Name + "\"", def.ParseInfo);
+                out_.height = Math.Max(out_.height, imp2.height + 1);
                 out_.imported.Add(imp2);
             }
 
+            done[def.Name] = out_;
             return out_;
         }
 
@@ -4592,6 +4671,13 @@ namespace RobotRaconteurSharp
                 foreach (var ee in e.Imports)
 
                 {
+                    // As Core: a repeated import is a warning and not an error (released service definitions contain
+                    // them). Dictionary.Add threw ArgumentException for it
+                    if (importeddefs.ContainsKey(ee))
+                    {
+                        warnings.Add(new ServiceDefinitionParseException("Service definition \"" + e.Name + "\" imports \"" + ee + "\" more than once", e.ParseInfo));
+                        continue;
+                    }
                     foreach (var ee2 in def.Values)
 
                     {
@@ -4620,10 +4706,12 @@ namespace RobotRaconteurSharp
                     VerifyVersionSupport(e, 0, 9, "Service definition standard version 0.9 or greater required for \"using\" keyword");
                 }
 
+                var using_qualified_names = new HashSet<string>();
                 foreach (var ee in e.Using)
                 {
                     string name = ee.UnqualifiedName;
                     if (names.Contains(name)) throw new ServiceDefinitionVerifyException("Service definition \"" + e.Name + "\" contains multiple high level names \"" + name + "\"", ee.ParseInfo);
+                    if (!using_qualified_names.Add(ee.QualifiedName)) throw new ServiceDefinitionVerifyException("Service definition \"" + e.Name + "\" aliases \"" + ee.QualifiedName + "\" more than once", ee.ParseInfo);
                     VerifyUsing(ee, e, importeddefs);
                     names.Add(name);
 
@@ -4804,12 +4892,13 @@ namespace RobotRaconteurSharp
 
         public static int EstimatePodPackedElementSize(ServiceEntryDefinition def, Dictionary<string, ServiceDefinition> other_defs = null, RobotRaconteurNode node = null, object client = null)
         {
-            return (int)EstimatePodPackedElementSize1(def, other_defs, node, client, new Dictionary<string, long>(), new HashSet<string>());
+            return (int)EstimatePodPackedElementSize1(def, other_defs, node, client, new Dictionary<string, Tuple<long, int>>(), new HashSet<string>()).Item1;
         }
 
         // Each pod's size is computed once (memo): computing it along every path took 2^N steps for a chain where each
         // pod uses the earlier one twice. visiting rejects a pod that contains itself, which overflowed the stack
-        static long EstimatePodPackedElementSize1(ServiceEntryDefinition def, Dictionary<string, ServiceDefinition> other_defs, RobotRaconteurNode node, object client, Dictionary<string, long> memo, HashSet<string> visiting)
+        // Returns the size and the length of the longest pod chain that starts at def
+        static Tuple<long, int> EstimatePodPackedElementSize1(ServiceEntryDefinition def, Dictionary<string, ServiceDefinition> other_defs, RobotRaconteurNode node, object client, Dictionary<string, Tuple<long, int>> memo, HashSet<string> visiting)
         {
             string qname = def.ResolveQualifiedName();
             if (memo.TryGetValue(qname, out var cached))
@@ -4820,6 +4909,11 @@ namespace RobotRaconteurSharp
             {
                 throw new ServiceDefinitionException("Recursive pod detected in " + def.Name);
             }
+            if (visiting.Count > MaxNestingDepth)
+            {
+                throw new ServiceDefinitionException("Pod \"" + def.Name + "\" nested too deep");
+            }
+            int height = 1;
             long s = 16;
             s += ArrayBinaryWriter.GetStringByteCount8(def.Name);
             foreach (var m in def.Members.Values)
@@ -4845,25 +4939,34 @@ namespace RobotRaconteurSharp
                 {
                     var nt = (ServiceEntryDefinition)(p.Type.ResolveNamedType(other_defs, node, client));
                     s += ArrayBinaryWriter.GetStringByteCount8(nt.ResolveQualifiedName());
-                    s += EstimatePodPackedElementSize1(nt, other_defs, node, client, memo, visiting) * array_count;
+                    var nt_s = EstimatePodPackedElementSize1(nt, other_defs, node, client, memo, visiting);
+                    if (visiting.Count + nt_s.Item2 > MaxNestingDepth)
+                    {
+                        throw new ServiceDefinitionException("Pod \"" + def.Name + "\" nested too deep");
+                    }
+                    height = Math.Max(height, nt_s.Item2 + 1);
+                    s += nt_s.Item1 * array_count;
                 }
                 if (s > int.MaxValue) throw new ServiceDefinitionException("Pod too large: " + def.Name);
             }
             visiting.Remove(qname);
-            memo[qname] = s;
-            return s;
+            var ret = Tuple.Create(s, height);
+            memo[qname] = ret;
+            return ret;
         }
 
         public static Tuple<DataTypes, int> GetNamedArrayElementTypeAndCount(ServiceEntryDefinition def, Dictionary<string, ServiceDefinition> other_defs = null, RobotRaconteurNode node = null, object client = null, HashSet<string> n = null)
         {
-            return GetNamedArrayElementTypeAndCount1(def, other_defs, node, client, n ?? new HashSet<string>(), new Dictionary<string, Tuple<DataTypes, int>>());
+            var r = GetNamedArrayElementTypeAndCount1(def, other_defs, node, client, n ?? new HashSet<string>(), new Dictionary<string, Tuple<DataTypes, int, int>>());
+            return Tuple.Create(r.Item1, r.Item2);
         }
 
         // Each namedarray is counted once (memo): counting along every path took 2^N steps for a chain where each type
         // uses the earlier one twice. Names are qualified (a namedarray holding a same-named namedarray from another
         // definition is not recursive). The count is checked: a zero-length field, or nested arrays whose product
         // wrapped, gave an element count of 0, which callers divide by
-        static Tuple<DataTypes, int> GetNamedArrayElementTypeAndCount1(ServiceEntryDefinition def, Dictionary<string, ServiceDefinition> other_defs, RobotRaconteurNode node, object client, HashSet<string> n, Dictionary<string, Tuple<DataTypes, int>> memo)
+        // Returns the element type, the element count and the length of the longest namedarray chain that starts at def
+        static Tuple<DataTypes, int, int> GetNamedArrayElementTypeAndCount1(ServiceEntryDefinition def, Dictionary<string, ServiceDefinition> other_defs, RobotRaconteurNode node, object client, HashSet<string> n, Dictionary<string, Tuple<DataTypes, int, int>> memo)
         {
             if (def.EntryType != DataTypes.namedarray_t)
             {
@@ -4877,6 +4980,11 @@ namespace RobotRaconteurSharp
             }
 
             n.Add(qname);
+            if (n.Count > MaxNestingDepth)
+            {
+                throw new ServiceDefinitionException("namedarray nested too deep: " + def.Name);
+            }
+            int height = 1;
 
             DataTypes element_type = DataTypes.void_t;
             long element_count = 0;
@@ -4930,8 +5038,8 @@ namespace RobotRaconteurSharp
                 {
                     var nt_def = p.Type.ResolveNamedType(other_defs, node, client);
                     var et_def = nt_def as ServiceEntryDefinition;
-                    if (et_def == null) throw new InternalErrorException("");
-                    if (et_def.EntryType != DataTypes.namedarray_t) throw new InternalErrorException("");
+                    if (et_def == null || et_def.EntryType != DataTypes.namedarray_t)
+                        throw new ServiceDefinitionException("namedarray must only contain numeric and namedarray types: " + def.Name);
 
                     if (n.Contains(et_def.ResolveQualifiedName()))
                     {
@@ -4939,6 +5047,11 @@ namespace RobotRaconteurSharp
                     }
 
                     var v = GetNamedArrayElementTypeAndCount1(et_def, other_defs, node, client, n, memo);
+                    if (n.Count + v.Item3 > MaxNestingDepth)
+                    {
+                        throw new ServiceDefinitionException("namedarray nested too deep: " + def.Name);
+                    }
+                    height = Math.Max(height, v.Item3 + 1);
                     if (element_type == DataTypes.void_t)
                     {
                         element_type = v.Item1;
@@ -4968,7 +5081,7 @@ namespace RobotRaconteurSharp
             }
 
             n.Remove(qname);
-            var ret = Tuple.Create(element_type, (int)element_count);
+            var ret = Tuple.Create(element_type, (int)element_count, height);
             memo[qname] = ret;
             return ret;
         }

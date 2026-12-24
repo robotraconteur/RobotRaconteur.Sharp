@@ -729,6 +729,9 @@ namespace RobotRaconteurSharp
                         }
 
 
+                        // The reply is handed to the peer without serializing it. Size it as IntraTransport.SendMessage
+                        // does, which sets each element's ElementType: unpacking reads it
+                        ret.ComputeSize();
                         Task noop = SendMessage(ret, default(CancellationToken)).IgnoreResult();
                     }
                     catch (Exception)

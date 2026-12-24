@@ -125,6 +125,11 @@ namespace RobotRaconteurTest
                         RobDefTypeWalkTests.RunTestTypeWalks();
                         RobDefCommaListTests.RunTestMemberCommaLists();
                         RobDefUniqueNamesTests.RunTestUniqueNames();
+                        RobDefRepeatedImportTest.RunTestRepeatedImport();
+                        RobDefZeroLengthArrayTest.RunTestZeroLengthArrayToString();
+                        RobDefStandardConformanceTests.RunTestStandardConformance();
+                        RobDefRecursionCheckErrorTest.RunTestRecursionCheckError();
+                        RobDefNestingDepthTest.RunTestNestingDepth();
                         SelectRemoteNodeURLTest.RunTestSelectRemoteNodeURLOrder();
                         NodeIDParseNoDashesTests.RunTestNodeIDParseNoDashes();
                         NodeNameLogTest.RunTestNodeNameLogged();
@@ -132,6 +137,10 @@ namespace RobotRaconteurTest
                         RandomStringTests.RunTestRandomStringUsesWholeAlphabet();
                         NodeIDParseTests.RunTestNodeIDParseWholeString();
                         RobDefModifierWarningsTests.RunTestModifierWarnings();
+                        RobDefModifierBacktrackTest.RunTestModifierBacktrack();
+                        RobDefModifierParamNameTest.RunTestModifierParamName();
+                        RobDefModifierEndAnchorTest.RunTestModifierEndAnchor();
+                        RobDefUnreliableWarningsTest.RunTestUnreliableWarnings();
                         RobDefContinuationTests.RunTestLineContinuationLineNumbers();
                         RobDefEnumOverflowTests.RunTestEnumImplicitValueOverflow();
                         await LocalServerAsNodeIDTest.RunTestLocalServerAsNodeID();
@@ -165,6 +174,8 @@ namespace RobotRaconteurTest
                         await ExtraImportsTest.TestExtraImportsElementName();
 
                         RobotRaconteurSubTest.AttributeRegexFullMatchTest.TestAttributeRegexFullMatch();
+                        RobDefIntLeadingZeroTest.RunTestIntLeadingZero();
+                        RobDefVarValueArrayTest.RunTestVarValueArray();
 
                         await CurrentEndpointAsyncTest.TestCurrentEndpointAfterAwait();
 
@@ -173,6 +184,7 @@ namespace RobotRaconteurTest
                         await AllowObjectLockPolicyTests.RunTestAllowObjectLockPolicy();
                         await PreAuthMessageLimitTests.RunTestPreAuthMessageLimit();
                         await SkelObjectTypeTest.TestSkelObjectTypeName();
+                        await ObjectTypeNameImplementsTest.RunTestObjectTypeNameImplements();
 
                         await RobotRaconteurSubTest.DefaultClientTest.TestDefaultClientSkipsConnecting();
 
@@ -634,6 +646,60 @@ namespace RobotRaconteurTest
                         ServiceStateNonceTests.RunTestRegisterServiceContextNonce();
                         break;
                     }
+                // cSpell: ignore robdefrepeatedimport
+                case "robdefrepeatedimport":
+                    {
+                        RobDefRepeatedImportTest.RunTestRepeatedImport();
+                        break;
+                    }
+                // cSpell: ignore robdefmodifierbacktrack
+                case "robdefmodifierbacktrack":
+                    {
+                        RobDefModifierBacktrackTest.RunTestModifierBacktrack();
+                        break;
+                    }
+                // cSpell: ignore robdefmodparamname
+                case "robdefmodparamname":
+                    {
+                        RobDefModifierParamNameTest.RunTestModifierParamName();
+                        break;
+                    }
+                // cSpell: ignore robdefmodifieranchor
+                case "robdefmodifieranchor":
+                    {
+                        RobDefModifierEndAnchorTest.RunTestModifierEndAnchor();
+                        break;
+                    }
+                // cSpell: ignore robdefzeroarray
+                case "robdefzeroarray":
+                    {
+                        RobDefZeroLengthArrayTest.RunTestZeroLengthArrayToString();
+                        break;
+                    }
+                // cSpell: ignore robdefconformance
+                case "robdefconformance":
+                    {
+                        RobDefStandardConformanceTests.RunTestStandardConformance();
+                        break;
+                    }
+                // cSpell: ignore robdefrecursionerror
+                case "robdefrecursionerror":
+                    {
+                        RobDefRecursionCheckErrorTest.RunTestRecursionCheckError();
+                        break;
+                    }
+                // cSpell: ignore robdefunreliable
+                case "robdefunreliable":
+                    {
+                        RobDefUnreliableWarningsTest.RunTestUnreliableWarnings();
+                        break;
+                    }
+                // cSpell: ignore robdefnestingdepth
+                case "robdefnestingdepth":
+                    {
+                        RobDefNestingDepthTest.RunTestNestingDepth();
+                        break;
+                    }
                 // cSpell: ignore robdefmodifiers
                 case "robdefmodifiers":
                     {
@@ -827,14 +893,36 @@ namespace RobotRaconteurTest
                         await RobotRaconteurSubTest.DefaultClientTest.TestDefaultClientSkipsConnecting();
                         break;
                     }
+                case "attributes":
+                    {
+                        await AttributesTest.RunAttributesTest();
+                        break;
+                    }
                 case "skelobjecttype":
                     {
                         await SkelObjectTypeTest.TestSkelObjectTypeName();
                         break;
                     }
+                case "objecttypenameimplements":
+                    {
+                        await ObjectTypeNameImplementsTest.RunTestObjectTypeNameImplements();
+                        break;
+                    }
                 case "currentendpointasync":
                     {
                         await CurrentEndpointAsyncTest.TestCurrentEndpointAfterAwait();
+                        break;
+                    }
+                // cSpell: ignore robdefintleadingzero
+                case "robdefintleadingzero":
+                    {
+                        RobDefIntLeadingZeroTest.RunTestIntLeadingZero();
+                        break;
+                    }
+                // cSpell: ignore robdefvarvaluearray
+                case "robdefvarvaluearray":
+                    {
+                        RobDefVarValueArrayTest.RunTestVarValueArray();
                         break;
                     }
                 case "attributeregexfullmatch":
